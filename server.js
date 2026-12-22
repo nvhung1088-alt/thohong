@@ -2049,12 +2049,12 @@ async function performPosSync(posCredentials) {
             const parentSku = (localProduct.sku || '').trim().toUpperCase();
             if (parentSku && skuStockMap.hasOwnProperty(parentSku)) {
                 const posData = skuStockMap[parentSku];
-                const newStock = posData.stock;
-                const oldStock = localProduct.quantity || 0;
+                const newStock = Number(posData.stock || 0);
+                const oldStock = Number(localProduct.quantity || 0);
                 const metaChanged =
-                    details.pos_product_id !== posData.pos_product_id ||
-                    details.pos_variant_id !== posData.pos_variant_id ||
-                    details.pos_retail_price !== posData.pos_retail_price;
+                    String(details.pos_product_id || '') !== String(posData.pos_product_id || '') ||
+                    String(details.pos_variant_id || '') !== String(posData.pos_variant_id || '') ||
+                    Number(details.pos_retail_price || 0) !== Number(posData.pos_retail_price || 0);
                 if (oldStock !== newStock) {
                     updateCount++;
                 }
@@ -2088,12 +2088,12 @@ async function performPosSync(posCredentials) {
                 const skuKey = (v.sku || '').trim().toUpperCase();
                 if (skuKey && skuStockMap.hasOwnProperty(skuKey)) {
                     const posData = skuStockMap[skuKey];
-                    const newStock = posData.stock;
-                    const oldStock = v.stock || 0;
+                    const newStock = Number(posData.stock || 0);
+                    const oldStock = Number(v.stock || 0);
                     const metaChanged =
-                        v.pos_product_id !== posData.pos_product_id ||
-                        v.pos_variant_id !== posData.pos_variant_id ||
-                        v.pos_retail_price !== posData.pos_retail_price;
+                        String(v.pos_product_id || '') !== String(posData.pos_product_id || '') ||
+                        String(v.pos_variant_id || '') !== String(posData.pos_variant_id || '') ||
+                        Number(v.pos_retail_price || 0) !== Number(posData.pos_retail_price || 0);
                     if (oldStock !== newStock) {
                         updateCount++;
                     }
@@ -2114,7 +2114,7 @@ async function performPosSync(posCredentials) {
                         changed: oldStock !== newStock
                     });
                 } else {
-                    productQuantitySum += (v.stock || 0);
+                    productQuantitySum += Number(v.stock || 0);
                     if (skuKey) {
                         unmatchedProducts.push({
                             sku: v.sku,
@@ -2124,11 +2124,11 @@ async function performPosSync(posCredentials) {
                     }
                 }
             });
-            if (variants.length > 0 && variants[0].pos_retail_price && details.pos_retail_price !== variants[0].pos_retail_price) {
+            if (variants.length > 0 && variants[0].pos_retail_price && Number(details.pos_retail_price || 0) !== Number(variants[0].pos_retail_price || 0)) {
                 details.pos_retail_price = variants[0].pos_retail_price;
                 isUpdated = true;
             }
-            if (productQuantitySum !== (localProduct.quantity || 0)) {
+            if (Number(productQuantitySum) !== Number(localProduct.quantity || 0)) {
                 isUpdated = true;
             }
         }
