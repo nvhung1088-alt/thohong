@@ -1790,8 +1790,15 @@ async function pushOrderToPancake(customerInfo, processedItems) {
         let missingPosItems = [];
 
         const items = processedItems.map(item => {
+            const unitPrice = Math.round(Number(item.finalPrice || 0));
             const line = {
-                quantity: item.qty
+                quantity: item.qty,
+                retail_price: unitPrice,
+                discount_each_product: 0,
+                is_discount_percent: false,
+                variation_info: {
+                    retail_price: unitPrice
+                }
             };
             if (item.pos_product_id) line.product_id = item.pos_product_id;
             if (item.pos_variant_id) line.variation_id = item.pos_variant_id;
@@ -1823,11 +1830,11 @@ async function pushOrderToPancake(customerInfo, processedItems) {
                 },
                 note: customerInfo.note || '',
                 items: items,
-                discount: posOriginalAmount - finalPayAmount
+                discount: 0
             }
         };
 
-        console.log('[PANCAKE PRICE DEBUG] posOriginalAmount:', posOriginalAmount, '| finalPayAmount:', finalPayAmount, '| discount:', posOriginalAmount - finalPayAmount);
+        console.log('[PANCAKE PRICE DEBUG] posOriginalAmount:', posOriginalAmount, '| finalPayAmount:', finalPayAmount, '| line-item override active');
         if (missingPosItems.length > 0) {
             console.warn(`[PANCAKE WARN] Các SKU chưa được nối kho POS: ${missingPosItems.join(', ')}. Hãy mở Admin Panel -> bấm 'Đồng bộ Tồn Kho POS'.`);
         }
