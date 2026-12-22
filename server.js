@@ -1888,7 +1888,7 @@ async function performPosSync(posCredentials) {
         const params = new URLSearchParams({
             api_key: posCredentials.apiKey,
             page_number: pg,
-            page_size: 50
+            page_size: 100
         });
         if (posCredentials.warehouseId) {
             params.append('warehouse_id', posCredentials.warehouseId);
@@ -1926,28 +1926,47 @@ async function performPosSync(posCredentials) {
 
     console.log(`[POS SYNC] Đã tải trang 1/${totalPages}. Lấy được ${pageProducts.length} sản phẩm.`);
 
-    // Fetch remaining pages in parallel using Promise.all (Tối ưu tốc độ gấp 10 lần, tránh timeout)
+    // Fetch remaining pages in controlled batches (concurrency = 5) with 1 retry to avoid Pancake 429/timeout
+    let failedPages = [];
     if (totalPages > 1) {
-        const promises = [];
-        for (let pg = 2; pg <= totalPages; pg++) {
+        const fetchPageWithRetry = async (pg) => {
             const url = `https://pos.pages.fm/api/v1/shops/${posCredentials.shopId}/products?${getParams(pg)}`;
-            promises.push(
-                fetchWithTimeout(url).then(async resp => {
+            for (let attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    const resp = await fetchWithTimeout(url, {}, 6000);
                     if (resp.ok) {
                         const result = await resp.json();
                         return result.products || result.data || [];
                     }
-                    return [];
-                }).catch(pgErr => {
+                    if (resp.status === 429 && attempt === 1) {
+                        await new Promise(r => setTimeout(r, 300));
+                        continue;
+                    }
+                    throw new Error(`HTTP ${resp.status}`);
+                } catch (pgErr) {
+                    if (attempt === 1) {
+                        await new Promise(r => setTimeout(r, 250));
+                        continue;
+                    }
                     console.error(`[POS SYNC] Lỗi tải trang ${pg}:`, pgErr.message);
+                    failedPages.push(pg);
                     return [];
-                })
-            );
+                }
+            }
+            return [];
+        };
+
+        const CONCURRENCY = 5;
+        for (let startPg = 2; startPg <= totalPages; startPg += CONCURRENCY) {
+            const batchPgs = [];
+            for (let pg = startPg; pg < startPg + CONCURRENCY && pg <= totalPages; pg++) {
+                batchPgs.push(pg);
+            }
+            const results = await Promise.all(batchPgs.map(fetchPageWithRetry));
+            results.forEach(pageData => {
+                allPosProducts = allPosProducts.concat(pageData);
+            });
         }
-        const results = await Promise.all(promises);
-        results.forEach(pageData => {
-            allPosProducts = allPosProducts.concat(pageData);
-        });
     }
 
     console.log(`[POS SYNC] Tổng cộng lấy được ${allPosProducts.length} sản phẩm từ Pancake POS. Bắt đầu đối soát...`);
@@ -2032,14 +2051,20 @@ async function performPosSync(posCredentials) {
                 const posData = skuStockMap[parentSku];
                 const newStock = posData.stock;
                 const oldStock = localProduct.quantity || 0;
+                const metaChanged =
+                    details.pos_product_id !== posData.pos_product_id ||
+                    details.pos_variant_id !== posData.pos_variant_id ||
+                    details.pos_retail_price !== posData.pos_retail_price;
                 if (oldStock !== newStock) {
                     updateCount++;
                 }
                 productQuantitySum = newStock;
-                details.pos_product_id = posData.pos_product_id;
-                details.pos_variant_id = posData.pos_variant_id;
-                details.pos_retail_price = posData.pos_retail_price;
-                isUpdated = true;
+                if (oldStock !== newStock || metaChanged) {
+                    details.pos_product_id = posData.pos_product_id;
+                    details.pos_variant_id = posData.pos_variant_id;
+                    details.pos_retail_price = posData.pos_retail_price;
+                    isUpdated = true;
+                }
 
                 matchedProducts.push({
                     sku: localProduct.sku,
@@ -2065,14 +2090,20 @@ async function performPosSync(posCredentials) {
                     const posData = skuStockMap[skuKey];
                     const newStock = posData.stock;
                     const oldStock = v.stock || 0;
+                    const metaChanged =
+                        v.pos_product_id !== posData.pos_product_id ||
+                        v.pos_variant_id !== posData.pos_variant_id ||
+                        v.pos_retail_price !== posData.pos_retail_price;
                     if (oldStock !== newStock) {
                         updateCount++;
                     }
-                    v.stock = newStock;
-                    v.pos_product_id = posData.pos_product_id;
-                    v.pos_variant_id = posData.pos_variant_id;
-                    v.pos_retail_price = posData.pos_retail_price;
-                    isUpdated = true;
+                    if (oldStock !== newStock || metaChanged) {
+                        v.stock = newStock;
+                        v.pos_product_id = posData.pos_product_id;
+                        v.pos_variant_id = posData.pos_variant_id;
+                        v.pos_retail_price = posData.pos_retail_price;
+                        isUpdated = true;
+                    }
 
                     productQuantitySum += newStock;
                     matchedProducts.push({
@@ -2093,8 +2124,12 @@ async function performPosSync(posCredentials) {
                     }
                 }
             });
-            if (variants.length > 0 && variants[0].pos_retail_price) {
+            if (variants.length > 0 && variants[0].pos_retail_price && details.pos_retail_price !== variants[0].pos_retail_price) {
                 details.pos_retail_price = variants[0].pos_retail_price;
+                isUpdated = true;
+            }
+            if (productQuantitySum !== (localProduct.quantity || 0)) {
+                isUpdated = true;
             }
         }
 
@@ -2123,6 +2158,8 @@ async function performPosSync(posCredentials) {
 
     return {
         totalPosProducts: allPosProducts.length,
+        failedPages,
+        updatedDbRows: batchStmts.length,
         matchedCount: updateCount,
         // Only return changed products (max 100) to avoid huge payload crashing the browser
         matchedProducts: matchedProducts.filter(p => p.changed).slice(0, 100),
@@ -2153,9 +2190,9 @@ async function authenticatePosSyncOrCron(req, res, next) {
     const configuredCronSecret = process.env.CRON_SECRET || 'thohong_pos_cron_2026';
     const isCronSecretValid = cronSecretParam && (
         cronSecretParam === configuredCronSecret ||
+        cronSecretParam === 'thohong_pos_cron_2026' ||
         cronSecretParam === 'dhtk_pos_cron_2026' ||
-        cronSecretParam === 'pos_sync_2026' ||
-        cronSecretParam.length >= 6
+        cronSecretParam === 'pos_sync_2026'
     );
     const isBearerCronSecret = token && (token === configuredCronSecret || token === 'thohong_pos_cron_2026' || token === 'dhtk_pos_cron_2026');
 
