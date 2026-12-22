@@ -52,7 +52,7 @@
             --primary: #0f172a; --accent: #2563eb; --accent-hover: #1d4ed8;
             --bg-color: #f8fafc; --card-bg: #ffffff; --text-main: #1e293b;
             --text-muted: #475569; --border: #e2e8f0;
-            --price-retail: #ef4444; --price-wholesale: #10b981;
+            --price-retail: #dc2626; --price-wholesale: #047857;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; }
@@ -490,8 +490,8 @@
             <!-- Action Icons (Admin & Cart) -->
             <div class="header-actions">
                 <button class="admin-toggle" onclick="promptAdmin()" id="adminLoginBtn" title="Quản trị" aria-label="Admin">🔐<span class="admin-text"> Admin</span></button>
-                <div class="cart-icon" onclick="toggleCart()" role="button" aria-label="Giỏ hàng" tabindex="0" onkeydown="if(event.key==='Enter') toggleCart()">
-                    🛒 <span class="cart-text">Giỏ hàng</span> <span class="cart-count" id="cartCount">0</span>
+                <div class="cart-icon" onclick="toggleCart()" role="button" title="Giỏ hàng" tabindex="0" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); toggleCart(); }">
+                    <span aria-hidden="true">🛒 </span><span class="cart-text">Giỏ hàng </span><span class="sr-only">Giỏ hàng</span><span class="cart-count" id="cartCount">0</span>
                 </div>
             </div>
         </div>
@@ -3192,7 +3192,7 @@
 
         function updateCartUI() {
             let finalSum = 0; const cartItemsEl = document.getElementById('cartItems'); cartItemsEl.innerHTML = '';
-            if (Array.isArray(products) && products.length > 0) {
+            if (allProductsLoaded && Array.isArray(products) && products.length > 0) {
                 cart = cart.filter(item => {
                     const p = products.find(x => x.id == item.productId);
                     return p && Array.isArray(p.variants) && p.variants.some(v => v.id === item.variantId);
@@ -3298,6 +3298,9 @@
         function toggleCart() { 
             document.getElementById('cartModal').classList.toggle('active'); 
             loadCustomerInfoFromStorage();
+            if (!allProductsLoaded && typeof ensureAllProductsLoaded === 'function') {
+                ensureAllProductsLoaded().then(() => updateCartUI());
+            }
             updateCartUI(); 
         }
 
@@ -4933,19 +4936,64 @@
             document.getElementById('adminBadge').style.display = 'inline-block';
             document.getElementById('adminLoginBtn').textContent = '⚙️ Admin Panel';
         }
+        let allProductsLoaded = false;
+        let fullProductsPromise = null;
+        function ensureAllProductsLoaded() {
+            if (allProductsLoaded) return Promise.resolve();
+            if (fullProductsPromise) return fullProductsPromise;
+            fullProductsPromise = fetchAPI('/api/products').then(productsRes => {
+                if (productsRes && Array.isArray(productsRes)) {
+                    products = productsRes;
+                    allProductsLoaded = true;
+                    renderCategories();
+                    const searchEl = document.getElementById('searchInput');
+                    const hasUserFilter = (searchEl && searchEl.value.trim()) || activeCategory !== 'all';
+                    if (hasUserFilter) {
+                        renderProducts(true);
+                    } else {
+                        // Cập nhật currentFiltered ngầm để scroll vô hạn nạp đủ 2004 SP mà không giật 24 card đầu
+                        const sortMode = document.getElementById('sortSelect')?.value || 'default';
+                        const fullFiltered = [...products];
+                        fullFiltered.sort((a, b) => {
+                            const aOOS = isProductOutOfStock(a) ? 1 : 0;
+                            const bOOS = isProductOutOfStock(b) ? 1 : 0;
+                            if (aOOS !== bOOS) return aOOS - bOOS;
+                            if (sortMode === 'price_asc') return (a.pricingTiers[0]?.price || 0) - (b.pricingTiers[0]?.price || 0);
+                            if (sortMode === 'price_desc') return (b.pricingTiers[0]?.price || 0) - (a.pricingTiers[0]?.price || 0);
+                            return 0;
+                        });
+                        currentFiltered = fullFiltered;
+                    }
+                }
+            }).catch(() => {});
+            return fullProductsPromise;
+        }
+
         async function loadInitialData() {
             try {
                 loadCartFromStorage();
                 loadCustomerInfoFromStorage();
-                try {
-                    const settingsRes = await fetchAPI('/api/settings');
-                    if (settingsRes) storeSettings = { ...storeSettings, ...settingsRes };
-                } catch(e) {}
-                
-                try {
-                    const productsRes = await fetchAPI('/api/products');
-                    if (productsRes && Array.isArray(productsRes)) products = productsRes;
-                } catch(e) {}
+
+                const isPlainHome = window.location.pathname === '/' && !window.location.search;
+                if (!isAdmin && isPlainHome && window.__BOOT_DATA__ && Array.isArray(window.__BOOT_DATA__.products) && window.__BOOT_DATA__.products.length > 0) {
+                    if (window.__BOOT_DATA__.settings) {
+                        storeSettings = { ...storeSettings, ...window.__BOOT_DATA__.settings };
+                    }
+                    products = window.__BOOT_DATA__.products;
+                    renderUI();
+                    setTimeout(() => { ensureAllProductsLoaded(); }, 1500);
+                    return;
+                }
+
+                const [settingsRes, productsRes] = await Promise.all([
+                    fetchAPI('/api/settings').catch(() => null),
+                    fetchAPI('/api/products').catch(() => null)
+                ]);
+                if (settingsRes) storeSettings = { ...storeSettings, ...settingsRes };
+                if (productsRes && Array.isArray(productsRes)) {
+                    products = productsRes;
+                    allProductsLoaded = true;
+                }
                 
                 renderUI();
 

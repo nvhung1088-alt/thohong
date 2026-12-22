@@ -36,6 +36,7 @@ app.use(cors({
 app.use(express.json({ limit: '50mb' }));
 
 app.use(express.static(path.join(__dirname, 'public'), {
+    index: false,
     maxAge: '1y',
     etag: true,
     setHeaders: (res, filePath) => {
@@ -1275,7 +1276,10 @@ app.get('/api/products', async (req, res) => {
             } catch (e) {}
         }
 
-        const result = await db.execute('SELECT * FROM products');
+        const limitParam = parseInt(req.query.limit, 10);
+        const hasLimit = !isNaN(limitParam) && limitParam > 0 && limitParam <= 200;
+        const sqlQuery = hasLimit ? `SELECT * FROM products LIMIT ${limitParam}` : 'SELECT * FROM products';
+        const result = await db.execute(sqlQuery);
         const rows = result.rows;
         const products = rows.map(r => {
             let details = {};
@@ -1591,7 +1595,10 @@ app.post('/api/orders', (req, res, next) => {
     }
 
     try {
-        const result = await db.execute('SELECT * FROM products');
+        const limitParam = parseInt(req.query.limit, 10);
+        const hasLimit = !isNaN(limitParam) && limitParam > 0 && limitParam <= 200;
+        const sqlQuery = hasLimit ? `SELECT * FROM products LIMIT ${limitParam}` : 'SELECT * FROM products';
+        const result = await db.execute(sqlQuery);
         const dbProducts = result.rows;
         const productMap = {};
         dbProducts.forEach(p => productMap[p.id] = p);
@@ -4214,6 +4221,89 @@ app.get('/robots.txt', (req, res) => {
     const txt = `# robots.txt - ${host}\nUser-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ${baseUrl}/sitemap.xml\n`;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.send(txt);
+});
+
+// 14.5 SSR FAST BOOT FOR HOME PAGE (PRELOAD LCP IMAGE + INITIAL 24 PRODUCTS + EDGE CACHE)
+app.get('/', async (req, res, next) => {
+    const html = getCachedHtml();
+    if (!html) return next();
+
+    try {
+        const publicKeys = ['bannerTitle', 'bannerSubtitle', 'logoText', 'metaTitle', 'metaDescription', 'storeName', 'contact_hotline', 'contact_zalo', 'hideOutOfStock', 'customHeaderCode', 'ogImage', 'seoCatTitleTpl', 'seoCatDescTpl', 'seoProdTitleTpl', 'seoProdDescTpl'];
+        const fetchBoot = Promise.all([
+            db.execute('SELECT key, value FROM settings'),
+            db.execute('SELECT id, name, sku, price, imageUrl, category, quantity, status, discountGroup, details FROM products WHERE CAST(quantity AS INTEGER) > 0 LIMIT 24')
+        ]);
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('BOOT_TIMEOUT')), 2000));
+        const [settingsRes, prodRes] = await Promise.race([fetchBoot, timeoutPromise]);
+
+        const bootSettings = {};
+        (settingsRes.rows || []).forEach(r => {
+            if (publicKeys.includes(r.key)) {
+                bootSettings[r.key] = r.key === 'hideOutOfStock' ? (r.value === 'true') : r.value;
+            }
+        });
+
+        const bootProducts = (prodRes.rows || []).map(r => {
+            let details = {};
+            try {
+                if (r.details) {
+                    const parsed = JSON.parse(r.details);
+                    details = (typeof parsed === 'object' && parsed !== null) ? parsed : { description: r.details };
+                }
+            } catch (e) {
+                details = { description: r.details || '' };
+            }
+            const rawVariants = Array.isArray(details.variants) ? details.variants : [];
+            return {
+                id: r.id,
+                name: r.name,
+                sku: r.sku,
+                price: r.price,
+                imageUrl: r.imageUrl,
+                category: r.category,
+                quantity: r.quantity,
+                status: r.status,
+                discountGroup: r.discountGroup,
+                images: details.images || [],
+                pricingTiers: details.pricingTiers || [],
+                options: details.options || [],
+                variants: rawVariants.map(v => ({
+                    id: v.id, label: v.label, title: v.title, sku: v.sku,
+                    stock: v.stock, prices: v.prices, image: v.image
+                })),
+                description: details.description || '',
+                weight: details.weight || '0'
+            };
+        });
+
+        let preloadTag = '';
+        if (bootProducts.length > 0) {
+            const p0 = bootProducts[0];
+            let firstImg = (p0.variants && p0.variants[0] && p0.variants[0].image) || (p0.images && p0.images[0]) || p0.imageUrl || '';
+            if (firstImg && (firstImg.includes('pancake.vn') || firstImg.includes('pancake.pos') || firstImg.includes('pancake.cloud'))) {
+                firstImg += (firstImg.includes('?') ? '&' : '?') + 'w=320';
+            }
+            if (firstImg) {
+                preloadTag = `<link rel="preload" as="image" href="${escapeHtmlServer(firstImg)}" fetchpriority="high">\n`;
+            }
+        }
+
+        const safeBootJson = JSON.stringify({ settings: bootSettings, products: bootProducts }).replace(/</g, '\\u003c');
+        const bootScript = `${preloadTag}<script>window.__BOOT_DATA__=${safeBootJson};</script>\n</head>`;
+        let out = html.replace('</head>', bootScript);
+        if (bootSettings.bannerTitle) {
+            out = out.replace('<h1 style="font-size:2.5rem; margin-bottom:1rem;">Tổng Kho Sỉ Lẻ Thỏ Hồng</h1>', `<h1 style="font-size:2.5rem; margin-bottom:1rem;">${escapeHtmlServer(bootSettings.bannerTitle)}</h1>`);
+        }
+
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+        return res.send(out);
+    } catch (e) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+        return res.send(html);
+    }
 });
 
 // 15. SEO SERVER-SIDE RENDERING FOR CATEGORIES & PRODUCTS (ZALO / FB SHARE PREVIEW)
