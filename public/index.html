@@ -15,13 +15,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://images.unsplash.com">
+    <link rel="preconnect" href="https://content.pancake.vn" crossorigin>
 
     <!-- Open Graph / Zalo / Facebook Sharing -->
     <meta property="og:type" content="website">
     <meta property="og:locale" content="vi_VN">
     <meta property="og:title" id="ogTitle" content="Tổng Kho Sỉ Lẻ Thỏ Hồng - Hệ Thống Đặt Hàng Thông Minh">
     <meta property="og:description" id="ogDescription" content="Hệ thống đặt hàng sỉ lẻ thông minh Tổng Kho Sỉ Lẻ Thỏ Hồng, tự động tính toán chiết khấu sỉ/lẻ, đồng bộ tồn kho POS Pancake trực tuyến.">
-    <meta property="og:image" id="ogImage" content="https://www.thohong.top/media__1784598666512.png">
+    <meta property="og:image" id="ogImage" content="https://www.thohong.top/app-icon.jpg">
     <meta property="og:url" id="ogUrl" content="https://www.thohong.top/">
     <meta property="og:site_name" content="Tổng Kho Sỉ Lẻ Thỏ Hồng Store">
 
@@ -29,7 +30,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" id="twitterTitle" content="Tổng Kho Sỉ Lẻ Thỏ Hồng - Hệ Thống Đặt Hàng Thông Minh">
     <meta name="twitter:description" id="twitterDescription" content="Hệ thống đặt hàng sỉ lẻ thông minh Tổng Kho Sỉ Lẻ Thỏ Hồng, tự động tính toán chiết khấu sỉ/lẻ, đồng bộ tồn kho POS Pancake trực tuyến.">
-    <meta name="twitter:image" id="twitterImage" content="https://www.thohong.top/media__1784598666512.png">
+    <meta name="twitter:image" id="twitterImage" content="https://www.thohong.top/app-icon.jpg">
 
     <!-- Structured Data (Schema.org JSON-LD) -->
     <script type="application/ld+json">
@@ -48,7 +49,7 @@
     </style>
     <style>
         :root {
-            --primary: #0f172a; --accent: #3b82f6; --accent-hover: #2563eb;
+            --primary: #0f172a; --accent: #2563eb; --accent-hover: #1d4ed8;
             --bg-color: #f8fafc; --card-bg: #ffffff; --text-main: #1e293b;
             --text-muted: #475569; --border: #e2e8f0;
             --price-retail: #ef4444; --price-wholesale: #10b981;
@@ -143,7 +144,7 @@
         .price-container { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1rem; }
         .price-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;}
         .price-label { color: var(--text-muted); font-weight: 500; display: flex; flex-direction: column;}
-        .price-condition { font-size: 0.75rem; color: #94a3b8; font-weight: normal; }
+        .price-condition { font-size: 0.75rem; color: #475569; font-weight: normal; }
         .price-value { font-weight: 700; color: var(--primary); font-size: 1.05rem; outline: none;}
         .price-row:nth-child(1) .price-value { color: var(--price-retail); }
         .price-row:nth-child(2) .price-value { color: var(--price-wholesale); }
@@ -488,8 +489,8 @@
 
             <!-- Action Icons (Admin & Cart) -->
             <div class="header-actions">
-                <button class="admin-toggle" onclick="promptAdmin()" id="adminLoginBtn" title="Quản trị" aria-label="Quản trị hệ thống">🔐<span class="admin-text"> Admin</span></button>
-                <div class="cart-icon" onclick="toggleCart()" role="button" aria-label="Xem giỏ hàng" tabindex="0" onkeydown="if(event.key==='Enter') toggleCart()">
+                <button class="admin-toggle" onclick="promptAdmin()" id="adminLoginBtn" title="Quản trị" aria-label="Admin">🔐<span class="admin-text"> Admin</span></button>
+                <div class="cart-icon" onclick="toggleCart()" role="button" aria-label="Giỏ hàng" tabindex="0" onkeydown="if(event.key==='Enter') toggleCart()">
                     🛒 <span class="cart-text">Giỏ hàng</span> <span class="cart-count" id="cartCount">0</span>
                 </div>
             </div>
@@ -504,6 +505,7 @@
     </header>
 
     <!-- 1. MAIN SHOP VIEW -->
+    <main>
     <div class="container" id="mainShopView">
         <!-- Khu vực hiển thị Banner -->
         <div id="policyContainer" class="policy-banner">
@@ -584,14 +586,14 @@
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:2px solid #e2e8f0; padding-bottom:12px; flex-wrap:wrap; gap:10px;">
             <div>
                 <h1 style="margin:0; font-size:1.8rem; color:#0f172a;">📞 Thông Tin Liên Hệ & Địa Chỉ Cửa Hàng</h1>
-                <div style="font-size:0.9rem; color:#64748b; margin-top:4px;">Tổng Kho Sỉ Lẻ Thỏ Hồng - ĐHTK</div>
+                <div style="font-size:0.9rem; color:#64748b; margin-top:4px;">Tổng Kho Sỉ Lẻ Thỏ Hồng</div>
             </div>
             <button class="btn btn-secondary" onclick="navigateTo('home')">← Quay lại cửa hàng</button>
         </div>
 
         <div style="background:white; border-radius:16px; border:1px solid #e2e8f0; padding:24px; box-shadow:0 4px 12px rgba(0,0,0,0.05); max-width:850px; margin:0 auto;">
             <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:20px; margin-bottom:20px;">
-                <h2 style="margin-top:0; color:#1e293b; font-size:1.3rem; border-bottom:2px solid #2563eb; padding-bottom:8px; display:inline-block;">Tổng Kho Sỉ Lẻ Thỏ Hồng (ĐHTK)</h2>
+                <h2 style="margin-top:0; color:#1e293b; font-size:1.3rem; border-bottom:2px solid #2563eb; padding-bottom:8px; display:inline-block;">Tổng Kho Sỉ Lẻ Thỏ Hồng</h2>
                 <div style="margin-top:12px; font-size:0.95rem; line-height:1.8; color:#334155;">
                     <p style="margin:6px 0;"><strong>🏢 Địa chỉ cửa hàng:</strong> <span id="view_store_address">33b ngõ 357 Tam Trinh, Tương Mai, Hà Nội</span></p>
                     <p style="margin:6px 0;"><strong>🕒 Giờ mở cửa:</strong> <span id="view_store_hours">08:00 - 21:00 (Tất cả các ngày trong tuần)</span></p>
@@ -599,8 +601,8 @@
                 </div>
                 <div style="margin-top:16px; display:flex; gap:12px; flex-wrap:wrap;">
                     <a id="view_store_maps_link" href="https://maps.google.com/?q=33b+ng%C3%B5+357+Tam+Trinh,+T%C6%B0%C6%A1ng+Mai,+H%C3%A0+N%E1%BB%99i" target="_blank" rel="noopener noreferrer" style="background:#2563eb; color:white; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:6px;">🗺️ Chỉ đường Google Maps</a>
-                    <a id="view_store_zalo_link" href="https://zalo.me/0968988636" target="_blank" rel="noopener noreferrer" style="background:#0068ff; color:white; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:6px;">💬 Chat Zalo Tư Vấn</a>
-                    <a id="view_store_phone_link" href="tel:0968988636" style="background:#10b981; color:white; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:6px;">📞 Hotline: 0968.988.636</a>
+                    <a id="view_store_zalo_link" href="https://zalo.me/0382003755" target="_blank" rel="noopener noreferrer" style="background:#0068ff; color:white; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:6px;">💬 Chat Zalo Tư Vấn</a>
+                    <a id="view_store_phone_link" href="tel:0382003755" style="background:#10b981; color:white; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:6px;">📞 Hotline: 0382.003.755</a>
                 </div>
             </div>
 
@@ -811,8 +813,9 @@
         </div>
     </div>
 
+    </main>
     <footer>
-        <p>© 2026 Bản quyền thuộc về ĐHTK.</p>
+        <p>© 2026 Bản quyền thuộc về Tổng Kho Thỏ Hồng.</p>
     </footer>
 
     <!-- Admin Login Modal -->
@@ -1008,7 +1011,7 @@
 
                         <!-- Social Share Card (Zalo / FB) -->
                         <div id="seoPreviewSocial" style="display:none; background:#ffffff; border:1px solid #dadce0; border-radius:10px; overflow:hidden; max-width:480px; margin:0 auto; text-align:left;">
-                            <div id="prevSocialImg" style="width:100%; height:200px; background:#e2e8f0 url('https://thohong.top/media__1784598666512.png') center/cover no-repeat; position:relative;">
+                            <div id="prevSocialImg" style="width:100%; height:200px; background:#e2e8f0 url('https://www.thohong.top/app-icon.jpg') center/cover no-repeat; position:relative;">
                                 <span style="position:absolute; bottom:8px; right:8px; background:rgba(0,0,0,0.6); color:white; font-size:0.7rem; padding:2px 6px; border-radius:4px;">1200 x 630</span>
                             </div>
                             <div style="padding:12px; background:#f0f2f5;">
@@ -1771,11 +1774,11 @@
         let activeCategory = 'all';
 
         let storeSettings = {
-            bannerTitle: 'Tổng Kho Sỉ Lẻ ĐHTK',
-            bannerSubtitle: 'Hệ thống đặt hàng thông minh, tự động cộng gộp chiết khấu. Đã fix lỗi gom nhóm, load chuẩn 100% dữ liệu!',
-            logoText: 'ĐHTK',
-            metaTitle: 'ĐHTK - Tổng Kho Sỉ Lẻ V12 (Bug Fix Data)',
-            metaDescription: 'Hệ thống đặt hàng sỉ lẻ thông minh ĐHTK, tự động tính toán chiết khấu, đồng bộ tồn kho POS Pancake trực tuyến.'
+            bannerTitle: 'THỎ HỒNG SHOP',
+            bannerSubtitle: 'Hệ thống đặt hàng thông minh — Tự động cộng gộp số lượng và áp dụng chiết khấu sỉ tốt nhất. Mua càng nhiều, giá càng giảm!',
+            logoText: 'THỎ HỒNG',
+            metaTitle: 'Tổng Kho Sỉ Lẻ Thỏ Hồng - Hệ Thống Đặt Hàng Thông Minh',
+            metaDescription: 'Hệ thống đặt hàng sỉ lẻ thông minh Tổng Kho Sỉ Lẻ Thỏ Hồng, tự động tính toán chiết khấu, đồng bộ tồn kho POS Pancake trực tuyến.'
         };
 
         // Hàm helper gọi API có kèm Token JWT
@@ -3329,7 +3332,7 @@
             const logoEl = document.getElementById('logoContainer');
             if (logoEl) {
                 // Giữ lại cấu trúc ĐH<span>TK</span> nếu logoText khớp với text mặc định
-                const text = storeSettings.logoText || 'ĐHTK';
+                const text = storeSettings.logoText || 'THỎ HỒNG';
                 if (text === 'ĐHTK') {
                     logoEl.innerHTML = `<span ${editAttr} onblur="storeSettings.logoText=this.innerText; saveSettings(); updateSEO(); renderLogo();">ĐH<span>TK</span></span>`;
                 } else {
@@ -3416,8 +3419,8 @@
 
         function updateSEO(customTitle, customDesc, customImage, customCanonical) {
             const title = customTitle || storeSettings.metaTitle || 'Tổng Kho Sỉ Lẻ Thỏ Hồng - Hệ Thống Đặt Hàng Thông Minh';
-            const desc = customDesc || storeSettings.metaDescription || 'Hệ thống đặt hàng sỉ lẻ thông minh Thỏ Hồng / ĐHTK, tự động tính toán chiết khấu, đồng bộ tồn kho POS trực tuyến.';
-            const image = customImage || (storeSettings.logoUrl || 'https://thohong.top/media__1784598666512.png');
+            const desc = customDesc || storeSettings.metaDescription || 'Hệ thống đặt hàng sỉ lẻ thông minh Tổng Kho Thỏ Hồng, tự động tính toán chiết khấu, đồng bộ tồn kho POS trực tuyến.';
+            const image = customImage || (storeSettings.logoUrl || 'https://www.thohong.top/app-icon.jpg');
             const currentUrl = customCanonical || window.location.href.split('?')[0];
 
             document.title = title;
@@ -4374,8 +4377,8 @@
                 setTxt('adminWelcome', `Xin chào, Admin! | ${new Date().toLocaleString('vi-VN')}`);
                 setVal('ap_new_username', 'admin');
 
-                setVal('ap_store_logo', storeSettings.logoText || 'ĐHTK');
-                setVal('ap_banner_title', storeSettings.bannerTitle || 'Tổng Kho Sỉ Lẻ ĐHTK');
+                setVal('ap_store_logo', storeSettings.logoText || 'THỎ HỒNG');
+                setVal('ap_banner_title', storeSettings.bannerTitle || 'THỎ HỒNG SHOP');
                 setVal('ap_banner_subtitle', storeSettings.bannerSubtitle || '');
                 setVal('ap_seo_title', storeSettings.metaTitle || '');
                 setVal('ap_seo_desc', storeSettings.metaDescription || '');
@@ -4392,8 +4395,8 @@
 
                 if (typeof updateSeoCounters === 'function') updateSeoCounters();
                 setVal('ap_contact_address', storeSettings.contact_address || '33b ngõ 357 Tam Trinh, Tương Mai, Hà Nội');
-                setVal('ap_contact_hotline', storeSettings.contact_hotline || '0968988636');
-                setVal('ap_contact_zalo', storeSettings.contact_zalo || '0968988636');
+                setVal('ap_contact_hotline', storeSettings.contact_hotline || '0382003755');
+                setVal('ap_contact_zalo', storeSettings.contact_zalo || '0382003755');
                 setVal('ap_contact_opening_hours', storeSettings.contact_opening_hours || '08:00 - 21:00 (Tất cả các ngày trong tuần)');
                 setVal('ap_contact_map_embed', storeSettings.contact_map_embed || '');
                 
@@ -4578,8 +4581,8 @@
         }
 
         async function apSaveStoreConfig() {
-            storeSettings.logoText = document.getElementById('ap_store_logo').value.trim() || 'ĐHTK';
-            storeSettings.bannerTitle = document.getElementById('ap_banner_title').value.trim() || 'Tổng Kho Sỉ Lẻ ĐHTK';
+            storeSettings.logoText = document.getElementById('ap_store_logo').value.trim() || 'THỎ HỒNG';
+            storeSettings.bannerTitle = document.getElementById('ap_banner_title').value.trim() || 'THỎ HỒNG SHOP';
             storeSettings.bannerSubtitle = document.getElementById('ap_banner_subtitle').value.trim();
             storeSettings.metaTitle = document.getElementById('ap_seo_title').value.trim() || 'Tổng Kho Sỉ Lẻ Thỏ Hồng - Hệ Thống Đặt Hàng Thông Minh';
             storeSettings.metaDescription = document.getElementById('ap_seo_desc').value.trim();
@@ -4615,8 +4618,8 @@
 
                 const address = String(storeSettings.contact_address || '33b ngõ 357 Tam Trinh, Tương Mai, Hà Nội');
                 const hours = String(storeSettings.contact_opening_hours || '08:00 - 21:00 (Tất cả các ngày trong tuần)');
-                const hotline = String(storeSettings.contact_hotline || '0968988636');
-                let zalo = String(storeSettings.contact_zalo || '0968988636');
+                const hotline = String(storeSettings.contact_hotline || '0382003755');
+                let zalo = String(storeSettings.contact_zalo || '0382003755');
                 if (zalo && !zalo.startsWith('http')) zalo = 'https://zalo.me/' + zalo.replace(/\D/g, '');
                 let mapEmbed = String(storeSettings.contact_map_embed || 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3725.105436665792!2d105.85698377596906!3d20.988404289163273!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3135ac4299b9cfed%3A0x63359d9976214301!2zMzNiIE5n4buRIDM1NyBUYW0gVHJpbmgsIFTGsMahmbmcgTWFpLCBIw6AgTuG7mWk!5e0!3m2!1svi!2svn!4v1700000000000!5m2!1svi!2svn');
 
@@ -4738,8 +4741,8 @@
             if (!titleInput || !descInput) return;
 
             const tVal = titleInput.value || 'Tổng Kho Sỉ Lẻ Thỏ Hồng - Hệ Thống Đặt Hàng Thông Minh';
-            const dVal = descInput.value || 'Hệ thống đặt hàng sỉ lẻ thông minh Thỏ Hồng / ĐHTK, tự động tính toán chiết khấu...';
-            const imgVal = (imgInput && imgInput.value) ? imgInput.value : (storeSettings.logoUrl || 'https://thohong.top/media__1784598666512.png');
+            const dVal = descInput.value || 'Hệ thống đặt hàng sỉ lẻ thông minh Tổng Kho Thỏ Hồng, tự động tính toán chiết khấu...';
+            const imgVal = (imgInput && imgInput.value) ? imgInput.value : (storeSettings.logoUrl || 'https://www.thohong.top/app-icon.jpg');
 
             const tLen = tVal.length;
             const dLen = dVal.length;
@@ -5412,7 +5415,7 @@
 
                 let html = '';
                 posts.forEach(p => {
-                    const cover = p.cover_image || 'https://thohong.top/media__1784598666512.png';
+                    const cover = p.cover_image || 'https://www.thohong.top/app-icon.jpg';
                     const dateStr = p.created_at ? new Date(p.created_at).toLocaleDateString('vi-VN') : '';
                     html += `<div class="blog-card" onclick="navigateTo('blog-detail', '${p.slug}')">
                         <img src="${cover}" class="blog-card-img" alt="${p.title}" loading="lazy">
@@ -5568,7 +5571,7 @@
                 if (p.related_posts && p.related_posts.length > 0) {
                     let relatedHtml = '<div style="margin-top:40px; border-top:1px solid #e2e8f0; padding-top:30px;"><h2 style="font-size:1.5rem; color:#0f172a; margin-bottom:20px;">Bài viết liên quan</h2><div class="blog-grid" style="grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));">';
                     p.related_posts.forEach(rp => {
-                        const rCover = rp.cover_image || 'https://thohong.top/media__1784598666512.png';
+                        const rCover = rp.cover_image || 'https://www.thohong.top/app-icon.jpg';
                         relatedHtml += `<div class="blog-card" onclick="navigateTo('blog-detail', '${rp.slug}')">
                             <img src="${rCover}" class="blog-card-img" alt="${rp.title}" loading="lazy">
                             <div class="blog-card-body">

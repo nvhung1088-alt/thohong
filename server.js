@@ -847,7 +847,7 @@ async function triggerMakeWebhook(blogData, isManual = false, reqOrHost = null) 
         let finalLink = `${siteDomain}/blog/${rawSlug}`;
 
         const imagesList = await extractBlogImages(blogData);
-        let finalImage = imagesList[0] || `${siteDomain}/media__1784598666512.png`;
+        let finalImage = imagesList[0] || `${siteDomain}/app-icon.jpg`;
 
         const smartHashtags = generateSmartHashtags(blogData);
 
@@ -951,7 +951,7 @@ app.post('/api/admin/social/make-share-now', authenticateToken, async (req, res)
                 title: '🎉 Bài viết thử nghiệm phân phối Đa Kênh qua Make.com!',
                 slug: 'bai-viet-thu-nghiem-make-automation',
                 excerpt: 'Tự động xuất bản bài viết tin tức mới nhất từ hệ thống website Thỏ Hồng lên Facebook, Instagram, Telegram, Zalo OA...',
-                image: `${siteDomain}/media__1784598666512.png`
+                image: `${siteDomain}/app-icon.jpg`
             };
         }
 
@@ -1265,6 +1265,16 @@ app.delete('/api/categories/:id', authenticateToken, async (req, res) => {
 // 5. GET PRODUCTS (NO BACKGROUND AUTO-SYNC CHECK ON SERVERLESS TO PREVENT TIMEOUT)
 app.get('/api/products', async (req, res) => {
     try {
+        let isAdminReq = false;
+        const authHeader = req.headers['authorization'];
+        const token = authHeader && authHeader.split(' ')[1];
+        if (token && JWT_SECRET) {
+            try {
+                jwt.verify(token, JWT_SECRET);
+                isAdminReq = true;
+            } catch (e) {}
+        }
+
         const result = await db.execute('SELECT * FROM products');
         const rows = result.rows;
         const products = rows.map(r => {
@@ -1281,12 +1291,25 @@ app.get('/api/products', async (req, res) => {
             } catch(e) {
                 details.description = r.details;
             }
-            return {
+
+            const rawVariants = Array.isArray(details.variants) ? details.variants : [];
+            const variants = isAdminReq
+                ? rawVariants
+                : rawVariants.map(v => ({
+                    id: v.id,
+                    label: v.label,
+                    title: v.title,
+                    sku: v.sku,
+                    stock: v.stock,
+                    prices: v.prices,
+                    image: v.image
+                }));
+
+            const productObj = {
                 id: r.id,
                 name: r.name,
                 sku: r.sku,
                 price: r.price,
-                costPrice: r.costPrice,
                 imageUrl: r.imageUrl,
                 category: r.category,
                 quantity: r.quantity,
@@ -1295,12 +1318,22 @@ app.get('/api/products', async (req, res) => {
                 images: details.images || [],
                 pricingTiers: details.pricingTiers || [],
                 options: details.options || [],
-                variants: details.variants || [],
+                variants,
                 description: details.description || '',
                 weight: details.weight || '0'
             };
+
+            if (isAdminReq) {
+                productObj.costPrice = r.costPrice;
+            }
+            return productObj;
         });
-        
+
+        if (isAdminReq) {
+            res.setHeader('Cache-Control', 'no-store');
+        } else {
+            res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+        }
         res.json(products);
     } catch (e) {
         res.status(500).json({ error: e.message });
@@ -1511,7 +1544,7 @@ app.get('/api/admin/analytics', authenticateToken, async (req, res) => {
     }
 });
 
-app.get('/api/debug-count', async (req, res) => {
+app.get('/api/debug-count', authenticateToken, async (req, res) => {
     try {
         const result = await db.execute('SELECT COUNT(*) as c FROM products');
         res.json({ count: result.rows[0].c });
@@ -2329,13 +2362,10 @@ app.get('/api/db-test', authenticateToken, async (req, res) => {
     }
 });
 
-// 14. DỌN DẸP DỮ LIỆU TEST RÁC
-app.get('/api/clean-test-data', async (req, res) => {
-    if (req.query.secret !== 'xoatatcatest') {
-        return res.status(403).json({ error: 'Sai mã bí mật!' });
-    }
+// 14. DỌN DẸP DỮ LIỆU TEST RÁC (ADMIN ONLY)
+app.post('/api/clean-test-data', authenticateToken, async (req, res) => {
     try {
-        const result = await db.execute("DELETE FROM products WHERE name LIKE 'Test %' OR sku LIKE 'SKU%'");
+        await db.execute("DELETE FROM products WHERE name LIKE 'Test %' OR sku LIKE 'SKU%'");
         res.json({ success: true, message: 'Đã dọn dẹp sạch sẽ toàn bộ các sản phẩm rác (Test 0, Test 1...) khỏi CSDL!' });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });
@@ -4226,8 +4256,8 @@ app.use(async (req, res, next) => {
     const cacheKey = `${isCat ? 'cat' : isBlog ? 'blog' : 'prod'}_${slug}`;
 
     let title = 'Tổng Kho Sỉ Lẻ Thỏ Hồng - Hệ Thống Đặt Hàng Thông Minh';
-    let desc = 'Hệ thống đặt hàng sỉ lẻ thông minh Thỏ Hồng / ĐHTK, tự động tính toán chiết khấu, đồng bộ tồn kho POS trực tuyến.';
-    let image = 'https://thohong.top/media__1784598666512.png';
+    let desc = 'Hệ thống đặt hàng sỉ lẻ thông minh Tổng Kho Thỏ Hồng, tự động tính toán chiết khấu, đồng bộ tồn kho POS trực tuyến.';
+    let image = 'https://www.thohong.top/app-icon.jpg';
     const host = req.headers['x-forwarded-host'] || req.headers.host || 'thohong.top';
     const protocol = req.headers['x-forwarded-proto'] || 'https';
     const fullUrl = `${protocol}://${host}${fullPath}`;
@@ -4520,7 +4550,6 @@ if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
         app.listen(PORT, () => {
             console.log(`==================================================`);
             console.log(`🚀 SERVER RUNNING AT: http://localhost:${PORT}`);
-            console.log(`🔑 Default Admin: admin | dhtk2024`);
             console.log(`==================================================`);
         });
     });
@@ -4531,6 +4560,3 @@ if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
 }
 
 module.exports = app;
-
-module.exports = app;
-// Trigger Vercel Build
