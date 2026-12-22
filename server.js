@@ -1540,8 +1540,9 @@ app.post('/api/orders', (req, res, next) => {
 
     // Input Validation
     const name = (customerInfo.name || '').trim();
-    const phone = (customerInfo.phone || '').trim();
+    const phone = (customerInfo.phone || '').trim().replace(/[\s.\-]/g, '');
     const address = (customerInfo.address || '').trim();
+    customerInfo.phone = phone;
     if (!name) return res.status(400).json({ error: 'Tên khách hàng không được để trống' });
     if (!address) return res.status(400).json({ error: 'Địa chỉ giao hàng không được để trống' });
     if (!/^\d{9,11}$/.test(phone)) {
@@ -1689,22 +1690,11 @@ app.post('/api/orders', (req, res, next) => {
             `💵 <b>Tổng thanh toán:</b> <b>${formatMoney(totalAmount)}</b>\n\n` +
             `✍️ <i>Đơn hàng tự động cộng gộp chiết khấu theo nhóm sản phẩm.</i>`;
 
-
-        let telegramSent = false;
-        if (tgToken && tgChatId) {
-            try {
-                await sendTelegramMessage(tgToken, tgChatId, messageText);
-                telegramSent = true;
-            } catch (e) {
-                console.error('[Order Telegram Notify Fail]', e.message);
-            }
-        }
-
         let posSuccess = false;
         let posOrderId = null;
         let posErrorMsg = null;
         try {
-            // Đẩy đơn hàng sang Pancake POS đồng bộ
+            // Đẩy đơn hàng sang Pancake POS trước để đính kèm kết quả vào thông báo Telegram
             const posResult = await pushOrderToPancake(customerInfo, processedItems);
             if (posResult && posResult.success) {
                 posSuccess = true;
@@ -1715,6 +1705,20 @@ app.post('/api/orders', (req, res, next) => {
         } catch(err) {
             console.error('[PANCAKE SYNC ERROR]', err);
             posErrorMsg = err.message;
+        }
+
+        const posStatusLine = posSuccess
+            ? `\n🏪 <b>Pancake POS:</b> ✅ Đã tạo đơn <code>#${sanitize(posOrderId || 'OK')}</code>`
+            : `\n⚠️ <b>Pancake POS:</b> Chưa đẩy được (${sanitize(posErrorMsg || 'Lỗi kết nối')})`;
+
+        let telegramSent = false;
+        if (tgToken && tgChatId) {
+            try {
+                await sendTelegramMessage(tgToken, tgChatId, messageText + posStatusLine);
+                telegramSent = true;
+            } catch (e) {
+                console.error('[Order Telegram Notify Fail]', e.message);
+            }
         }
 
         const finalOrderId = Date.now();
@@ -1752,36 +1756,34 @@ async function pushOrderToPancake(customerInfo, processedItems) {
             return { success: false, message: 'Chưa cấu hình pos_api_key hoặc pos_shop_id trong hệ thống POS' };
         }
 
-        // Realtime POS Fetch: Nếu có sản phẩm chưa nối kho POS, tự động tìm trên POS theo SKU và gán ID ngay lập tức
-        for (let item of processedItems) {
-            if (!item.pos_product_id || !item.pos_variant_id) {
-                try {
-                    const searchSku = (item.sku || '').trim();
-                    if (searchSku) {
-                        console.log(`[REALTIME POS FETCH] Đang tìm kiếm SKU "${searchSku}" trực tiếp trên POS...`);
-                        const searchUrl = `https://pos.pages.fm/api/v1/shops/${shopId}/products?api_key=${apiKey}&search=${encodeURIComponent(searchSku)}`;
-                        const sRes = await fetch(searchUrl);
-                        const sData = await sRes.json();
-                        if (sData && sData.data && sData.data.length > 0) {
-                            for (let posP of sData.data) {
-                                if (posP.variations && posP.variations.length > 0) {
-                                    const matchedV = posP.variations.find(v => (v.sku || '').toUpperCase() === searchSku.toUpperCase());
-                                    if (matchedV) {
-                                        item.pos_product_id = posP.id;
-                                        item.pos_variant_id = matchedV.id;
-                                        if (matchedV.retail_price) item.pos_retail_price = matchedV.retail_price;
-                                        console.log(`[REALTIME POS FETCH SUCCESS] Đã tìm thấy SKU ${searchSku} -> pos_product_id: ${posP.id}, pos_variant_id: ${matchedV.id}`);
-                                        break;
-                                    }
-                                }
+        // Realtime POS Fetch: Tìm song song các SKU chưa nối kho POS (có timeout 4s để tránh vượt 10s Vercel)
+        const itemsNeedFetch = processedItems.filter(item => (!item.pos_product_id || !item.pos_variant_id) && (item.sku || '').trim());
+        await Promise.all(itemsNeedFetch.map(async (item) => {
+            const searchSku = item.sku.trim();
+            try {
+                console.log(`[REALTIME POS FETCH] Đang tìm SKU "${searchSku}" trên POS...`);
+                const searchUrl = `https://pos.pages.fm/api/v1/shops/${shopId}/products?api_key=${apiKey}&search=${encodeURIComponent(searchSku)}`;
+                const sRes = await fetch(searchUrl, { signal: AbortSignal.timeout(4000) });
+                if (!sRes.ok) return;
+                const sData = await sRes.json();
+                if (sData && Array.isArray(sData.data)) {
+                    for (const posP of sData.data) {
+                        if (Array.isArray(posP.variations)) {
+                            const matchedV = posP.variations.find(v => (v.sku || '').toUpperCase() === searchSku.toUpperCase());
+                            if (matchedV) {
+                                item.pos_product_id = posP.id;
+                                item.pos_variant_id = matchedV.id;
+                                if (matchedV.retail_price) item.pos_retail_price = matchedV.retail_price;
+                                console.log(`[REALTIME POS FETCH SUCCESS] SKU ${searchSku} -> pos_product_id: ${posP.id}, pos_variant_id: ${matchedV.id}`);
+                                break;
                             }
                         }
                     }
-                } catch(e) {
-                    console.error('[REALTIME POS FETCH ERROR]:', e.message);
                 }
+            } catch (e) {
+                console.error(`[REALTIME POS FETCH ERROR] (${searchSku}):`, e.message);
             }
-        }
+        }));
 
         let posOriginalAmount = 0;
         let finalPayAmount = 0;
@@ -1830,16 +1832,35 @@ async function pushOrderToPancake(customerInfo, processedItems) {
             console.warn(`[PANCAKE WARN] Các SKU chưa được nối kho POS: ${missingPosItems.join(', ')}. Hãy mở Admin Panel -> bấm 'Đồng bộ Tồn Kho POS'.`);
         }
 
-        let url = `https://pos.pages.fm/api/v1/shops/${shopId}/orders?api_key=${apiKey}&warehouse_id=${warehouseId}`;
-        console.log(`[PANCAKE ORDER SYNC] Đang đẩy đơn hàng của ${customerInfo.name} sang Pancake POS Shop ${shopId}... URL: ${url}`);
+        if (missingPosItems.length > 0) {
+            return {
+                success: false,
+                message: `Các SKU chưa có mã kho POS: ${missingPosItems.join(', ')}`
+            };
+        }
+
+        const url = `https://pos.pages.fm/api/v1/shops/${shopId}/orders?api_key=${apiKey}&warehouse_id=${warehouseId}`;
+        console.log(`[PANCAKE ORDER SYNC] Đang đẩy đơn hàng của ${customerInfo.name} sang Pancake POS Shop ${shopId} (warehouse: ${warehouseId})...`);
 
         const resp = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(orderPayload)
+            body: JSON.stringify(orderPayload),
+            signal: AbortSignal.timeout(6000)
         });
 
-        const result = await resp.json();
+        const rawText = await resp.text();
+        let result;
+        try {
+            result = JSON.parse(rawText);
+        } catch (parseErr) {
+            return { success: false, message: `Pancake POS trả về HTTP ${resp.status} không phải JSON` };
+        }
+
+        if (!resp.ok && result.success === undefined) {
+            result.success = false;
+            result.message = result.message || result.error || `HTTP ${resp.status}`;
+        }
         console.log('[PANCAKE ORDER SYNC RESULT]:', JSON.stringify(result));
         return result;
     } catch (err) {

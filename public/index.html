@@ -738,7 +738,7 @@
                     </div>
                     <input type="text" id="orderName" placeholder="Họ tên khách hàng *" oninput="saveCustomerInfoToStorage()" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px; font-size:0.9rem;" aria-label="Họ tên khách hàng">
                     <input type="text" id="orderPhone" placeholder="Số điện thoại *" oninput="saveCustomerInfoToStorage()" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px; font-size:0.9rem;" aria-label="Số điện thoại">
-                    <textarea id="orderAddress" placeholder="Địa chỉ giao hàng" oninput="saveCustomerInfoToStorage()" rows="2" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px; font-size:0.9rem; resize:none;" aria-label="Địa chỉ giao hàng"></textarea>
+                    <textarea id="orderAddress" placeholder="Địa chỉ giao hàng *" oninput="saveCustomerInfoToStorage()" rows="2" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px; font-size:0.9rem; resize:none;" aria-label="Địa chỉ giao hàng"></textarea>
                     <textarea id="orderNote" placeholder="Ghi chú (tuỳ chọn)" oninput="saveCustomerInfoToStorage()" rows="2" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px; font-size:0.9rem; resize:none;" aria-label="Ghi chú đơn hàng"></textarea>
                 </div>
 
@@ -4113,12 +4113,15 @@
             if (cart.length === 0) return alert('Giỏ hàng trống!');
 
             const name = document.getElementById('orderName').value.trim();
-            const phone = document.getElementById('orderPhone').value.trim();
+            const rawPhone = document.getElementById('orderPhone').value.trim();
+            const phone = rawPhone.replace(/[\s.\-]/g, '');
             const address = document.getElementById('orderAddress').value.trim();
             const note = document.getElementById('orderNote').value.trim();
 
             if (!name) return alert('Vui lòng nhập họ tên!');
             if (!phone) return alert('Vui lòng nhập số điện thoại!');
+            if (!/^\d{9,11}$/.test(phone)) return alert('Số điện thoại không hợp lệ (cần 9-11 chữ số)!');
+            if (!address) return alert('Vui lòng nhập địa chỉ giao hàng!');
 
             saveCustomerInfoToStorage();
 
@@ -4129,11 +4132,18 @@
             try {
                 const orderData = {
                     customerInfo: { name, phone, address, note },
-                    items: cart.map(item => ({
-                        id: item.productId,
-                        variantId: item.variantId,
-                        qty: item.qty
-                    }))
+                    items: cart.map(item => {
+                        const prod = products.find(x => x.id == item.productId);
+                        const variant = prod && Array.isArray(prod.variants)
+                            ? prod.variants.find(v => v.id === item.variantId)
+                            : null;
+                        return {
+                            id: item.productId,
+                            variantId: item.variantId,
+                            sku: variant ? (variant.sku || '') : '',
+                            qty: item.qty
+                        };
+                    })
                 };
 
                 const res = await fetch('/api/orders', {
@@ -4236,9 +4246,9 @@
 
             } catch(e) {
                 alert(`❌ Lỗi gửi đơn: ${e.message}`);
-                btn.style.background = '';
             } finally {
                 btn.disabled = false;
+                btn.style.background = '';
                 btn.textContent = '✅ Chốt Đơn — Gửi về Telegram';
             }
         }
