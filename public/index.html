@@ -5910,6 +5910,7 @@
                 if (alb) alb.textContent = '⚙️ Admin Panel';
                 
                 await initApp();
+                if (document.getElementById('studioView')?.style.display === 'block') renderStudioView();
                 openAdminPanel();
             } catch (e) {
                 if (errEl) {
@@ -5929,7 +5930,9 @@
             document.getElementById('adminBadge').style.display = 'none';
             document.getElementById('adminLoginBtn').textContent = '🔐 Admin';
             closeModal('adminPanelModal');
+            studioState.customPhotos = {};
             renderProducts();
+            if (document.getElementById('studioView')?.style.display === 'block') renderStudioView();
         }
 
         async function openAdminPanel() {
@@ -7019,16 +7022,34 @@
         // =========================================================================
         // PUBLIC WHOLESALE STUDIO (/studio) — DÀNH CHO CẢ KHÁCH SỈ, CTV & ADMIN
         // =========================================================================
+        const STUDIO_CACHE_KEY = 'thohong_studio_cache_v1';
+        const STUDIO_COOLDOWN_KEY = 'thohong_studio_cooldown_v1';
+        const STUDIO_COOLDOWN_MS = 30000;
+
+        function loadSavedStudioMeta() {
+            try {
+                const raw = localStorage.getItem(STUDIO_CACHE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+        const _savedStudioMeta = loadSavedStudioMeta() || {};
+
         const studioState = {
-            tierIdx: 'lowest', // 'retail' | 's1' | 's2' | 'lowest'
-            priceAdjustPct: 0, // Tăng/giảm % giá bán lại (VD: +10% cho CTV/đại lý)
-            showLogo: false,   // Mặc định ảnh sạch không logo (cho phép bật/tắt)
-            showStock: false,  // Mặc định không hiện tồn kho trên ảnh & nội dung
-            template: 'glass_3tier', // Mặc định Kính mờ Bảng Giá 3 Mốc
-            platform: 'zalo',       // 'zalo' | 'telegram' | 'facebook'
-            categoryFilter: 'all',
+            tierIdx: _savedStudioMeta.tierIdx || 'lowest', // 'retail' | 's1' | 's2' | 'lowest'
+            priceAdjustPct: typeof _savedStudioMeta.priceAdjustPct === 'number' ? _savedStudioMeta.priceAdjustPct : 0,
+            showLogo: typeof _savedStudioMeta.showLogo === 'boolean' ? _savedStudioMeta.showLogo : false,
+            showStock: typeof _savedStudioMeta.showStock === 'boolean' ? _savedStudioMeta.showStock : false,
+            template: _savedStudioMeta.template || 'glass_3tier', // Mặc định Kính mờ Bảng Giá 3 Mốc
+            platform: _savedStudioMeta.platform || 'zalo',       // 'zalo' | 'telegram' | 'facebook'
+            categoryFilter: _savedStudioMeta.categoryFilter || 'all',
             batchSize: 10,
             isRendering: false,
+            isRestoring: false,
+            hasRestoredOnce: false,
+            lastPickAt: Number(localStorage.getItem(STUDIO_COOLDOWN_KEY) || 0) || 0,
+            cooldownTimer: null,
             postedIds: JSON.parse(localStorage.getItem('thohong_studio_posted_v1') || '[]'),
             currentBatch: [],
             stampedUrls: {},
@@ -7036,6 +7057,148 @@
             replaceTargetIdx: null,
             posterDataUrl: null
         };
+
+        function getStudioMetaSig() {
+            return [
+                studioState.tierIdx,
+                studioState.priceAdjustPct,
+                studioState.showLogo ? 1 : 0,
+                studioState.showStock ? 1 : 0,
+                studioState.template,
+                studioState.categoryFilter
+            ].join('|');
+        }
+
+        function saveStudioLocalMeta() {
+            try {
+                localStorage.setItem(STUDIO_CACHE_KEY, JSON.stringify({
+                    batchIds: studioState.currentBatch.map(p => String(p.id)),
+                    tierIdx: studioState.tierIdx,
+                    priceAdjustPct: studioState.priceAdjustPct,
+                    showLogo: studioState.showLogo,
+                    showStock: studioState.showStock,
+                    template: studioState.template,
+                    platform: studioState.platform,
+                    categoryFilter: studioState.categoryFilter
+                }));
+            } catch (e) {}
+        }
+
+        function openStudioCacheDb() {
+            return new Promise((resolve) => {
+                if (!window.indexedDB) return resolve(null);
+                try {
+                    const req = indexedDB.open('thohong_studio_idb_v1', 1);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains('cache')) db.createObjectStore('cache');
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => resolve(null);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        async function studioIdbGet() {
+            const db = await openStudioCacheDb();
+            if (!db) return null;
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction('cache', 'readonly');
+                    const r = tx.objectStore('cache').get('current_batch');
+                    r.onsuccess = () => resolve(r.result || null);
+                    r.onerror = () => resolve(null);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        async function studioIdbSet(payload) {
+            const db = await openStudioCacheDb();
+            if (!db) return false;
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction('cache', 'readwrite');
+                    tx.objectStore('cache').put(payload, 'current_batch');
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => resolve(false);
+                } catch (e) {
+                    resolve(false);
+                }
+            });
+        }
+
+        async function studioIdbClear() {
+            const db = await openStudioCacheDb();
+            if (!db) return false;
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction('cache', 'readwrite');
+                    tx.objectStore('cache').delete('current_batch');
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => resolve(false);
+                } catch (e) {
+                    resolve(false);
+                }
+            });
+        }
+
+        function getStudioRemainingCooldownSec() {
+            if (!studioState.lastPickAt) return 0;
+            const diff = Date.now() - studioState.lastPickAt;
+            if (diff >= STUDIO_COOLDOWN_MS || diff < 0) return 0;
+            return Math.ceil((STUDIO_COOLDOWN_MS - diff) / 1000);
+        }
+
+        function syncStudioCooldownButtons() {
+            const rem = getStudioRemainingCooldownSec();
+            const pickBtn = document.getElementById('studioPickNewBtn');
+            if (pickBtn) {
+                if (rem > 0) {
+                    pickBtn.disabled = true;
+                    pickBtn.textContent = `⏳ Bốc ${studioState.batchSize} SP mới (${rem}s)`;
+                    pickBtn.style.opacity = '0.65';
+                    pickBtn.style.cursor = 'not-allowed';
+                } else {
+                    pickBtn.disabled = false;
+                    pickBtn.textContent = `↻ Bốc ${studioState.batchSize} SP mới`;
+                    pickBtn.style.opacity = '1';
+                    pickBtn.style.cursor = 'pointer';
+                }
+            }
+            const postedBtn = document.getElementById('studioMarkPostedBtn');
+            if (postedBtn) {
+                if (rem > 0) {
+                    postedBtn.disabled = true;
+                    postedBtn.textContent = `✓ Đã đăng · Chờ (${rem}s)`;
+                    postedBtn.style.opacity = '0.65';
+                    postedBtn.style.cursor = 'not-allowed';
+                } else {
+                    postedBtn.disabled = false;
+                    postedBtn.textContent = '✓ Đã đăng · Đổi bộ';
+                    postedBtn.style.opacity = '1';
+                    postedBtn.style.cursor = 'pointer';
+                }
+            }
+            if (rem <= 0 && studioState.cooldownTimer) {
+                clearInterval(studioState.cooldownTimer);
+                studioState.cooldownTimer = null;
+            }
+        }
+
+        function startStudioCooldownUiTimer() {
+            if (studioState.cooldownTimer) {
+                clearInterval(studioState.cooldownTimer);
+                studioState.cooldownTimer = null;
+            }
+            syncStudioCooldownButtons();
+            if (getStudioRemainingCooldownSec() > 0) {
+                studioState.cooldownTimer = setInterval(syncStudioCooldownButtons, 1000);
+            }
+        }
 
         function getStudioProductTierInfo(p) {
             const variants = Array.isArray(p.variants) ? p.variants : [];
@@ -7366,10 +7529,61 @@
                 }
             }
             studioState.isRendering = false;
+            saveStudioLocalMeta();
+            await studioIdbSet({
+                batchIds: studioState.currentBatch.map(p => String(p.id)),
+                stampedUrls: studioState.stampedUrls,
+                metaSig: getStudioMetaSig()
+            });
             if (document.getElementById('studioView')?.style.display === 'block') renderStudioView();
         }
 
-        async function pickStudioBatch() {
+        async function restoreOrInitStudioBatch() {
+            if (studioState.isRestoring || studioState.isRendering) return;
+            if (!Array.isArray(products) || products.length === 0) return;
+            studioState.isRestoring = true;
+            studioState.hasRestoredOnce = true;
+
+            try {
+                const saved = loadSavedStudioMeta();
+                if (saved && Array.isArray(saved.batchIds) && saved.batchIds.length > 0) {
+                    const productById = new Map(products.map(p => [String(p.id), p]));
+                    const restoredBatch = saved.batchIds.map(id => productById.get(String(id))).filter(p => p && !isProductOutOfStock(p));
+                    if (restoredBatch.length > 0) {
+                        studioState.currentBatch = restoredBatch;
+                        const idb = await studioIdbGet();
+                        const allCachedOk = idb && idb.metaSig === getStudioMetaSig() && idb.stampedUrls && restoredBatch.every(p => {
+                            const u = idb.stampedUrls[p.id];
+                            return typeof u === 'string' && u.startsWith('data:image/');
+                        });
+                        if (allCachedOk) {
+                            studioState.stampedUrls = idb.stampedUrls;
+                            studioState.isRestoring = false;
+                            if (document.getElementById('studioView')?.style.display === 'block') renderStudioView();
+                            return;
+                        }
+                        studioState.isRestoring = false;
+                        await regenerateStudioImages();
+                        return;
+                    }
+                }
+            } catch (e) {}
+
+            studioState.isRestoring = false;
+            await pickStudioBatch({ forceUserRequest: false });
+        }
+
+        async function pickStudioBatch(options = {}) {
+            const isUserReq = options.forceUserRequest !== false;
+            if (isUserReq) {
+                const rem = getStudioRemainingCooldownSec();
+                if (rem > 0) {
+                    showToast(`⏳ Vui lòng đợi ${rem}s nữa mới được tạo 10 ảnh mới!`);
+                    renderStudioView();
+                    return false;
+                }
+            }
+
             let eligible = (products || []).filter(p => isStudioProductEligible(p, 5));
             if (eligible.length === 0) {
                 eligible = (products || []).filter(p => isStudioProductEligible(p, 1));
@@ -7380,9 +7594,31 @@
                 localStorage.setItem('thohong_studio_posted_v1', '[]');
                 pool = [...eligible];
             }
+
+            // Đánh dấu thời gian tạo mới 30s & xóa sạch 10 ảnh cũ trong cache
+            studioState.lastPickAt = Date.now();
+            try { localStorage.setItem(STUDIO_COOLDOWN_KEY, String(studioState.lastPickAt)); } catch (e) {}
+            await studioIdbClear();
+            studioState.posterDataUrl = null;
+            studioState.stampedUrls = {};
+
             const shuffled = [...pool].sort(() => Math.random() - 0.5);
             studioState.currentBatch = shuffled.slice(0, Math.min(studioState.batchSize, shuffled.length));
             await regenerateStudioImages();
+            startStudioCooldownUiTimer();
+            return true;
+        }
+
+        async function requestStudioCategoryChange(newCat) {
+            const rem = getStudioRemainingCooldownSec();
+            if (rem > 0) {
+                showToast(`⏳ Vui lòng đợi ${rem}s nữa mới được bốc danh mục mới!`);
+                renderStudioView();
+                return;
+            }
+            studioState.categoryFilter = newCat;
+            saveStudioLocalMeta();
+            await pickStudioBatch({ forceUserRequest: true });
         }
 
         async function swapSingleStudioProduct(idx) {
@@ -7398,6 +7634,12 @@
                 if (res.hasPhoto) {
                     studioState.currentBatch[idx] = cand;
                     studioState.stampedUrls[cand.id] = res.dataUrl;
+                    saveStudioLocalMeta();
+                    await studioIdbSet({
+                        batchIds: studioState.currentBatch.map(p => String(p.id)),
+                        stampedUrls: studioState.stampedUrls,
+                        metaSig: getStudioMetaSig()
+                    });
                     renderStudioView();
                     showToast(`Đã đổi sang mã ${getStudioProductTierInfo(cand).sku}`);
                     return;
@@ -7407,6 +7649,7 @@
         }
 
         async function handleStudioRealPhotosUpload(fileList) {
+            if (!isAdmin) return showToast('Chức năng thử ảnh gốc từ máy chỉ dành cho Admin.');
             const files = Array.from(fileList || []).slice(0, 10);
             if (files.length === 0) return;
             for (let i = 0; i < files.length; i++) {
@@ -7419,18 +7662,25 @@
         }
 
         function triggerStudioSinglePhoto(idx) {
+            if (!isAdmin) return showToast('Chức năng thử ảnh gốc từ máy chỉ dành cho Admin.');
             studioState.replaceTargetIdx = idx;
             const input = document.getElementById('studioSinglePhotoInput');
             if (input) { input.value = ''; input.click(); }
         }
 
         async function handleStudioSinglePhotoUpload(file) {
+            if (!isAdmin) return showToast('Chức năng thử ảnh gốc từ máy chỉ dành cho Admin.');
             if (!file || studioState.replaceTargetIdx === null) return;
             const target = studioState.currentBatch[studioState.replaceTargetIdx];
             if (!target) return;
             studioState.customPhotos[target.id] = URL.createObjectURL(file);
             const res = await renderStudioStampedImage(target);
             studioState.stampedUrls[target.id] = res.dataUrl;
+            await studioIdbSet({
+                batchIds: studioState.currentBatch.map(p => String(p.id)),
+                stampedUrls: studioState.stampedUrls,
+                metaSig: getStudioMetaSig()
+            });
             renderStudioView();
             showToast(`Đã thay ảnh cho mã ${getStudioProductTierInfo(target).sku}!`);
         }
@@ -7481,9 +7731,11 @@
             const viewEl = document.getElementById('studioView');
             if (!viewEl) return;
 
-            if (studioState.currentBatch.length === 0 && !studioState.isRendering && products.length > 0) {
-                pickStudioBatch();
-                return;
+            if (studioState.currentBatch.length === 0 && !studioState.isRendering && !studioState.isRestoring && products.length > 0) {
+                if (!studioState.hasRestoredOnce) {
+                    restoreOrInitStudioBatch();
+                    return;
+                }
             }
 
             const cats = Array.from(new Set((products || []).map(p => (p.category || '').trim()).filter(Boolean))).sort();
@@ -7491,16 +7743,17 @@
             const caption = buildStudioCaption();
             const pct = Number(studioState.priceAdjustPct) || 0;
             const pctDisplay = pct > 0 ? `+${pct}%` : `${pct}%`;
+            const remCooldown = getStudioRemainingCooldownSec();
 
             viewEl.innerHTML = `
                 <div class="studio-header">
                     <div>
                         <span class="hero-pill" style="margin-bottom:8px;">Công cụ cho Khách Sỉ &amp; CTV · Miễn phí</span>
                         <h1 class="font-serif" style="font-size:1.85rem; color:var(--charcoal); margin:0;">Studio Đăng Bài Nhóm Sỉ Tự Động</h1>
-                        <p style="font-size:0.86rem; color:var(--warm-gray); margin-top:4px;">Khách sỉ &amp; CTV lấy ảnh kính mờ sẵn, tự tăng/giảm % giá bán lại và tùy chọn đóng hoặc ẩn logo Thỏ Hồng.</p>
+                        <p style="font-size:0.86rem; color:var(--warm-gray); margin-top:4px;">Bộ 10 ảnh được giữ nguyên khi F5/tải lại trang; khi bấm tạo bộ mới sẽ xóa bộ cũ &amp; mở lại sau 30 giây.</p>
                     </div>
                     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                        <select onchange="studioState.categoryFilter=this.value; pickStudioBatch();" aria-label="Lọc danh mục Studio">
+                        <select onchange="requestStudioCategoryChange(this.value)" aria-label="Lọc danh mục Studio">
                             <option value="all" ${studioState.categoryFilter === 'all' ? 'selected' : ''}>Tất cả danh mục</option>
                             ${cats.map(c => `<option value="${c}" ${studioState.categoryFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
                         </select>
@@ -7515,8 +7768,8 @@
                             <option value="glass_light" ${studioState.template === 'glass_light' ? 'selected' : ''}>Kính mờ Ngọc Trai Sáng</option>
                             <option value="glass_3tier" ${studioState.template === 'glass_3tier' ? 'selected' : ''}>Kính mờ Bảng Giá 3 Mốc</option>
                         </select>
-                        <button type="button" class="studio-sub-btn" onclick="pickStudioBatch().then(() => showToast('Đã bốc 10 sản phẩm mới!'))">
-                            ↻ Bốc ${studioState.batchSize} SP mới
+                        <button type="button" id="studioPickNewBtn" class="studio-sub-btn" ${remCooldown > 0 ? 'disabled' : ''} onclick="pickStudioBatch({ forceUserRequest: true }).then((ok) => { if(ok) showToast('Đã xóa bộ cũ và tạo 10 ảnh mới!'); })">
+                            ${remCooldown > 0 ? `⏳ Bốc ${studioState.batchSize} SP mới (${remCooldown}s)` : `↻ Bốc ${studioState.batchSize} SP mới`}
                         </button>
                     </div>
                 </div>
@@ -7540,9 +7793,11 @@
                             <input type="checkbox" ${studioState.showStock ? 'checked' : ''} onchange="studioState.showStock=this.checked; regenerateStudioImages();" style="accent-color:var(--rose-brand); width:16px; height:16px;" />
                             <span>Hiện tồn kho</span>
                         </label>
-                        <input id="studioRealPhotosInput" type="file" accept="image/*" multiple style="display:none;" onchange="handleStudioRealPhotosUpload(this.files)" />
-                        <input id="studioSinglePhotoInput" type="file" accept="image/*" style="display:none;" onchange="handleStudioSinglePhotoUpload(this.files[0])" />
-                        <button type="button" class="studio-sub-btn" onclick="document.getElementById('studioRealPhotosInput').click()">📷 Thử ảnh gốc từ máy</button>
+                        ${isAdmin ? `
+                            <input id="studioRealPhotosInput" type="file" accept="image/*" multiple style="display:none;" onchange="handleStudioRealPhotosUpload(this.files)" />
+                            <input id="studioSinglePhotoInput" type="file" accept="image/*" style="display:none;" onchange="handleStudioSinglePhotoUpload(this.files[0])" />
+                            <button type="button" class="studio-sub-btn" onclick="document.getElementById('studioRealPhotosInput').click()">📷 Thử ảnh gốc từ máy (Admin)</button>
+                        ` : ''}
                     </div>
                 </div>
 
@@ -7582,7 +7837,7 @@
                                                 <img src="${studioState.stampedUrls[p.id] || optimizeImageUrl(info.img)}" alt="${String(p.name || '').replace(/"/g, '&quot;')}" style="width:100%; height:100%; object-fit:cover; display:block;" />
                                                 <span style="position:absolute; top:8px; left:8px; width:24px; height:24px; border-radius:50%; background:rgba(31,29,27,0.8); color:#fff; font-size:0.7rem; font-weight:700; display:flex; align-items:center; justify-content:center;">${idx + 1}</span>
                                                 <div style="position:absolute; top:8px; right:8px; display:flex; gap:4px;">
-                                                    <button type="button" onclick="event.stopPropagation(); triggerStudioSinglePhoto(${idx})" title="Thay bằng ảnh từ máy" style="width:28px; height:28px; border-radius:50%; background:rgba(255,255,255,0.95); border:1px solid var(--border-warm); cursor:pointer; font-size:0.75rem;">📷</button>
+                                                    ${isAdmin ? `<button type="button" onclick="event.stopPropagation(); triggerStudioSinglePhoto(${idx})" title="Thay bằng ảnh từ máy (Admin)" style="width:28px; height:28px; border-radius:50%; background:rgba(255,255,255,0.95); border:1px solid var(--border-warm); cursor:pointer; font-size:0.75rem;">📷</button>` : ''}
                                                     <button type="button" onclick="event.stopPropagation(); swapSingleStudioProduct(${idx})" title="Đổi sang mã khác" style="width:28px; height:28px; border-radius:50%; background:rgba(255,255,255,0.95); border:1px solid var(--border-warm); cursor:pointer; font-size:0.75rem;">↻</button>
                                                 </div>
                                             </div>
@@ -7600,7 +7855,7 @@
                     <div class="studio-caption-panel">
                         <div class="studio-platform-tabs">
                             ${['zalo', 'telegram', 'facebook'].map(pl => `
-                                <button type="button" class="studio-platform-tab ${studioState.platform === pl ? 'active' : ''}" onclick="studioState.platform='${pl}'; renderStudioView();">${pl}</button>
+                                <button type="button" class="studio-platform-tab ${studioState.platform === pl ? 'active' : ''}" onclick="studioState.platform='${pl}'; saveStudioLocalMeta(); renderStudioView();">${pl}</button>
                             `).join('')}
                         </div>
                         <div style="padding:16px; display:flex; flex-direction:column; gap:10px;">
@@ -7610,7 +7865,7 @@
                             </button>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                                 <button type="button" class="studio-sub-btn" onclick="copyStudioCaption()">📋 Copy nội dung</button>
-                                <button type="button" class="studio-sub-btn" onclick="markStudioBatchPosted()">✓ Đã đăng · Đổi bộ</button>
+                                <button type="button" id="studioMarkPostedBtn" class="studio-sub-btn" ${remCooldown > 0 ? 'disabled' : ''} onclick="markStudioBatchPosted()">${remCooldown > 0 ? `✓ Đã đăng · Chờ (${remCooldown}s)` : '✓ Đã đăng · Đổi bộ'}</button>
                             </div>
                             <p style="font-size:0.74rem; color:var(--warm-gray); line-height:1.5;">
                                 Mẹo cho khách sỉ: Chỉnh <strong>+${pct > 0 ? pct : 10}%</strong> và tắt <strong>Đóng logo THỎ HỒNG</strong> để có bộ ảnh &amp; bài đăng mang giá bán của riêng shop bạn.
@@ -7619,6 +7874,7 @@
                     </div>
                 </div>
             `;
+            startStudioCooldownUiTimer();
         }
 
         async function copyStudioTextSilent(text) {
@@ -7654,12 +7910,14 @@
             });
         }
 
-        function markStudioBatchPosted() {
+        async function markStudioBatchPosted() {
+            const rem = getStudioRemainingCooldownSec();
+            if (rem > 0) return showToast(`⏳ Vui lòng đợi ${rem}s nữa mới được đổi bộ mới!`);
             const ids = studioState.currentBatch.map(p => p.id);
             studioState.postedIds = Array.from(new Set([...studioState.postedIds, ...ids]));
             localStorage.setItem('thohong_studio_posted_v1', JSON.stringify(studioState.postedIds));
-            pickStudioBatch();
-            showToast('Đã lưu chống trùng lặp và bốc bộ mới!');
+            const ok = await pickStudioBatch({ forceUserRequest: true });
+            if (ok) showToast('Đã lưu chống trùng lặp, xóa bộ cũ và tạo bộ mới!');
         }
 
         function downloadAllStudioImages() {

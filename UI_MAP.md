@@ -24,11 +24,11 @@ graph TD
 - **Liên kết**: Mở Quick View (`#quickViewModal`), Lightbox (`#lightboxModal`), Smart Order (`#smartOrderModal`), Modal Chi tiết Sản phẩm (`#detailModalOverlay`), Modal Giỏ hàng (`#cartModal`), chuyển sang `/studio`, `/blog`, `/dia-chi`.
 
 ### 📸 Studio Đăng Bài Nhóm Sỉ Công Khai (`/studio`)
-- **Chức năng**: Bốc 10 SP chống trùng lặp (`localStorage`), tăng/giảm % giá bán lại cho CTV/khách sỉ, bật/tắt đóng logo Thỏ Hồng & tồn kho, dựng ảnh kính mờ `.JPG` nhẹ 1000×1000px, nút chính `🚀 Chia sẻ 10 ảnh + Chữ` (mở `#studioShareModal` chuẩn Zalo 5+5 / Telegram 10 ảnh / 1 Poster / tải album kèm cảnh báo In-App Browser), Poster 2×5 (`#studioPosterModal`) 1-click copy/share và caption Zalo/Telegram/Facebook.
-- **Vai trò**: Reseller & Admin Content Studio (Client Canvas + CORS Image Proxy + Smart Share Hub).
+- **Chức năng**: Lưu giữ bộ 10 SP đang dùng qua F5 (`localStorage` + `IndexedDB`, khi tạo mới xóa 10 ảnh cũ), khóa delay `30s` chống spam tạo mới, tăng/giảm % giá bán lại, bật/tắt logo Thỏ Hồng & tồn kho, dựng ảnh `.JPG` 1000×1000px, nút chính `🚀 Chia sẻ 10 ảnh + Chữ` (`#studioShareModal` chuẩn Zalo 5+5 / Telegram 10 ảnh / 1 Poster / tải album), Poster 2×5 (`#studioPosterModal`) và tính năng `📷 Thử ảnh gốc từ máy` khóa riêng cho Admin (`isAdmin`).
+- **Vai trò**: Reseller & Admin Content Studio (Client Canvas + IndexedDB Cache + CORS Proxy + Smart Share Hub).
 - **Đọc/Ghi data**:
   - Đọc: `GET /api/products`, `GET /api/proxy-image?url=...`
-  - Ghi: `localStorage` (`thohong_studio_posted_v1`)
+  - Ghi: `localStorage` (`thohong_studio_posted_v1`, `thohong_studio_cache_v1`, `thohong_studio_cooldown_v1`), `IndexedDB` (`thohong_studio_idb_v1`)
 - **Liên kết**: Điều hướng từ Header (`/studio`) hoặc Hero CTA; mở modal Chia Sẻ (`#studioShareModal`) và Poster Preview (`#studioPosterModal`).
 
 ### 🔐 Modal Quản Trị (Admin Panel)
