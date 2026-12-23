@@ -512,6 +512,40 @@
             font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--warm-gray); cursor: pointer;
         }
         .studio-platform-tab.active { border-bottom-color: var(--rose-brand); color: var(--charcoal); background: var(--surface); }
+        .studio-share-primary-btn {
+            width: 100%; min-height: 52px; padding: 13px 18px; border: none; border-radius: 14px;
+            background: linear-gradient(135deg, #C86A7B 0%, #B85D6E 55%, #9B4758 100%);
+            color: #fff; font-size: 1.02rem; font-weight: 800; letter-spacing: 0.01em;
+            display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+            cursor: pointer; box-shadow: 0 10px 24px rgba(184, 93, 110, 0.34);
+            transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+        }
+        .studio-share-primary-btn:hover { transform: translateY(-1px); box-shadow: 0 14px 28px rgba(184, 93, 110, 0.42); filter: brightness(1.03); }
+        .studio-share-primary-btn:active { transform: translateY(0); }
+        .studio-share-primary-btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
+        .studio-share-badge {
+            background: rgba(255, 255, 255, 0.22); border: 1px solid rgba(255, 255, 255, 0.38);
+            padding: 2px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em;
+        }
+        .studio-sub-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+        .studio-sub-btn {
+            background: var(--ivory); color: var(--charcoal); border: 1px solid var(--border-warm);
+            border-radius: 10px; padding: 8px 12px; font-size: 0.78rem; font-weight: 600;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .studio-sub-btn:hover { border-color: var(--charcoal); background: #fff; }
+        .studio-share-choice {
+            width: 100%; text-align: left; border: 1px solid var(--border-warm); background: #fff;
+            border-radius: 14px; padding: 12px 14px; cursor: pointer;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+        }
+        .studio-share-choice:hover { border-color: var(--rose-brand); box-shadow: 0 6px 16px rgba(31,29,27,0.06); transform: translateY(-1px); }
+        .studio-share-choice.recommended {
+            border-color: rgba(184,93,110,0.48); background: linear-gradient(180deg, #FFF9FA 0%, #FFFFFF 100%);
+        }
+        .studio-share-choice.done { border-color: #10B981; background: #ECFDF5; }
 
         @media (max-width: 920px) {
             .policy-banner { grid-template-columns: 1fr; padding: 1.5rem 1.25rem; gap: 1.25rem; }
@@ -1538,11 +1572,26 @@
             </div>
             <div style="padding:12px 20px; border-top:1px solid var(--border-warm); background:var(--surface); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
                 <span style="font-size:0.78rem; color:var(--warm-gray);">Độ phân giải cao · Sẵn sàng gửi vào nhóm</span>
-                <div style="display:flex; gap:8px;">
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">
                     <button type="button" class="btn btn-secondary" onclick="downloadCompositePoster()">⬇ Tải ảnh Poster</button>
+                    <button type="button" class="btn btn-secondary" onclick="shareCompositePoster()">🚀 Gửi ảnh Poster này</button>
                     <button type="button" class="btn btn-primary" style="background:var(--rose-brand);" onclick="copyCompositePosterToClipboard()">📋 Copy Ảnh Poster (Ctrl+V)</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Studio Smart Share Hub Modal (Zalo / Facebook / Telegram Safe) -->
+    <div class="modal-overlay" id="studioShareModal" onclick="if(event.target===this) closeModal('studioShareModal')" style="z-index:2050;">
+        <div style="background:var(--ivory, #FAFAF8); width:94%; max-width:480px; border-radius:22px; border:1px solid var(--border-warm); box-shadow:0 25px 60px rgba(0,0,0,0.35); max-height:92vh; display:flex; flex-direction:column; overflow:hidden; color:var(--charcoal);">
+            <div style="padding:16px 20px; border-bottom:1px solid var(--border-warm); background:var(--surface); display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <h3 class="font-serif" style="margin:0; font-size:1.2rem; color:var(--charcoal);">🚀 Chia Sẻ Bộ Ảnh &amp; Nội Dung</h3>
+                    <div id="studioShareSubtitle" style="font-size:0.76rem; color:var(--warm-gray); margin-top:2px;">Đã tối ưu ảnh nhẹ .JPG &amp; copy sẵn chữ để gửi vào nhóm</div>
+                </div>
+                <button class="close-btn" onclick="closeModal('studioShareModal')" style="width:34px; height:34px; font-size:1.3rem;">&times;</button>
+            </div>
+            <div id="studioShareModalBody" style="padding:16px 18px; overflow-y:auto; display:flex; flex-direction:column; gap:10px;"></div>
         </div>
     </div>
 
@@ -7275,7 +7324,7 @@
             }
 
             try {
-                return { dataUrl: canvas.toDataURL('image/png'), hasPhoto: Boolean(bgImg) };
+                return { dataUrl: canvas.toDataURL('image/jpeg', 0.90), hasPhoto: Boolean(bgImg) };
             } catch (err) {
                 return { dataUrl: '', hasPhoto: false };
             }
@@ -7466,7 +7515,7 @@
                             <option value="glass_light" ${studioState.template === 'glass_light' ? 'selected' : ''}>Kính mờ Ngọc Trai Sáng</option>
                             <option value="glass_3tier" ${studioState.template === 'glass_3tier' ? 'selected' : ''}>Kính mờ Bảng Giá 3 Mốc</option>
                         </select>
-                        <button type="button" class="btn btn-primary" style="background:var(--rose-brand);" onclick="pickStudioBatch().then(() => showToast('Đã bốc 10 sản phẩm mới!'))">
+                        <button type="button" class="studio-sub-btn" onclick="pickStudioBatch().then(() => showToast('Đã bốc 10 sản phẩm mới!'))">
                             ↻ Bốc ${studioState.batchSize} SP mới
                         </button>
                     </div>
@@ -7493,18 +7542,25 @@
                         </label>
                         <input id="studioRealPhotosInput" type="file" accept="image/*" multiple style="display:none;" onchange="handleStudioRealPhotosUpload(this.files)" />
                         <input id="studioSinglePhotoInput" type="file" accept="image/*" style="display:none;" onchange="handleStudioSinglePhotoUpload(this.files[0])" />
-                        <button type="button" class="hero-btn-outline" style="padding:6px 12px; font-size:0.78rem;" onclick="document.getElementById('studioRealPhotosInput').click()">📷 Thử ảnh gốc từ máy</button>
+                        <button type="button" class="studio-sub-btn" onclick="document.getElementById('studioRealPhotosInput').click()">📷 Thử ảnh gốc từ máy</button>
                     </div>
                 </div>
 
                 <div class="studio-layout">
                     <div>
-                        <div style="background:var(--surface); border:1px solid var(--border-warm); border-radius:16px; padding:12px 16px; margin-bottom:14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-                            <span style="font-size:0.82rem; font-weight:700; color:var(--charcoal);">Xuất nhanh (${batch.length} ảnh · ${studioState.showLogo ? 'Có logo' : 'Ảnh sạch không logo'}):</span>
-                            <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                                <button type="button" class="btn btn-primary" style="background:var(--rose-brand);" onclick="shareStudioBatchMobile()">🚀 Chia sẻ 10 ảnh + Chữ</button>
-                                <button type="button" class="btn btn-primary" onclick="openCompositePosterModal()">🖼 Poster 1 ảnh (PC)</button>
-                                <button type="button" class="btn btn-secondary" onclick="downloadAllStudioImages()">⬇ Tải ảnh lẻ</button>
+                        <div style="background:var(--surface); border:1px solid var(--border-warm); border-radius:16px; padding:14px 16px; margin-bottom:14px; display:flex; flex-direction:column; gap:10px;">
+                            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px;">
+                                <span style="font-size:0.82rem; font-weight:700; color:var(--charcoal);">Xuất &amp; Chia sẻ nhanh (${batch.length} ảnh · ${studioState.showLogo ? 'Có logo' : 'Ảnh sạch không logo'}):</span>
+                                <span style="font-size:0.74rem; color:var(--warm-gray);">Chuẩn .JPG nhẹ cho Zalo &amp; Nhóm sỉ</span>
+                            </div>
+                            <button type="button" id="studioPrimaryShareBtnMain" class="studio-share-primary-btn" onclick="shareStudioBatchMobile()">
+                                <span>🚀 Chia sẻ ${batch.length} ảnh + Chữ</span>
+                                <span class="studio-share-badge">Nút chính · Zalo / Tele / FB</span>
+                            </button>
+                            <div class="studio-sub-actions">
+                                <button type="button" class="studio-sub-btn" style="flex:1;" onclick="openCompositePosterModal()">🖼 Poster 1 ảnh (PC)</button>
+                                <button type="button" class="studio-sub-btn" style="flex:1;" onclick="downloadAllStudioImages()">⬇ Tải ${batch.length} ảnh lẻ</button>
+                                <button type="button" class="studio-sub-btn" onclick="copyStudioCaption()">📋 Copy chữ</button>
                             </div>
                         </div>
 
@@ -7547,12 +7603,14 @@
                                 <button type="button" class="studio-platform-tab ${studioState.platform === pl ? 'active' : ''}" onclick="studioState.platform='${pl}'; renderStudioView();">${pl}</button>
                             `).join('')}
                         </div>
-                        <div style="padding:16px; display:flex; flex-direction:column; gap:12px;">
+                        <div style="padding:16px; display:flex; flex-direction:column; gap:10px;">
                             <textarea id="studioCaptionBox" rows="11" style="width:100%; background:var(--ivory); border:1px solid var(--border-warm); border-radius:12px; padding:12px; font-size:0.78rem; font-family:monospace; color:var(--charcoal); line-height:1.55; resize:vertical;">${caption}</textarea>
-                            <button type="button" class="btn btn-primary" style="background:var(--rose-brand); width:100%;" onclick="shareStudioBatchMobile()">🚀 Chia sẻ 1 lần 10 ảnh + Nội dung</button>
+                            <button type="button" id="studioPrimaryShareBtnSide" class="studio-share-primary-btn" onclick="shareStudioBatchMobile()">
+                                <span>🚀 Chia sẻ ${batch.length} ảnh + Chữ</span>
+                            </button>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                                <button type="button" class="btn btn-secondary" onclick="copyStudioCaption()">📋 Copy nội dung</button>
-                                <button type="button" class="btn btn-primary" onclick="markStudioBatchPosted()">✓ Đã đăng · Đổi bộ</button>
+                                <button type="button" class="studio-sub-btn" onclick="copyStudioCaption()">📋 Copy nội dung</button>
+                                <button type="button" class="studio-sub-btn" onclick="markStudioBatchPosted()">✓ Đã đăng · Đổi bộ</button>
                             </div>
                             <p style="font-size:0.74rem; color:var(--warm-gray); line-height:1.5;">
                                 Mẹo cho khách sỉ: Chỉnh <strong>+${pct > 0 ? pct : 10}%</strong> và tắt <strong>Đóng logo THỎ HỒNG</strong> để có bộ ảnh &amp; bài đăng mang giá bán của riêng shop bạn.
@@ -7563,12 +7621,37 @@
             `;
         }
 
+        async function copyStudioTextSilent(text) {
+            if (!text) return false;
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                }
+            } catch (e) {}
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                ta.style.top = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
         function copyStudioCaption() {
             const box = document.getElementById('studioCaptionBox');
-            if (!box) return;
-            box.select();
-            document.execCommand('copy');
-            showToast(`Đã sao chép nội dung đăng ${studioState.platform.toUpperCase()}!`);
+            const text = box ? box.value : buildStudioCaption();
+            copyStudioTextSilent(text).then(() => {
+                showToast(`Đã sao chép nội dung đăng ${studioState.platform.toUpperCase()}!`);
+            });
         }
 
         function markStudioBatchPosted() {
@@ -7580,20 +7663,23 @@
         }
 
         function downloadAllStudioImages() {
+            let count = 0;
             studioState.currentBatch.forEach((p, idx) => {
                 const url = studioState.stampedUrls[p.id];
-                if (!url) return;
+                if (!url || !url.startsWith('data:image/')) return;
+                count++;
+                const ext = url.startsWith('data:image/png') ? 'png' : 'jpg';
                 setTimeout(() => {
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = `SP_${idx + 1}_${getStudioProductTierInfo(p).sku}.png`;
+                    a.download = `SP_${String(idx + 1).padStart(2, '0')}_${getStudioProductTierInfo(p).sku}.${ext}`;
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
                 }, idx * 200);
             });
-            copyStudioCaption();
-            showToast('Đang tải bộ ảnh và đã copy sẵn nội dung chữ!');
+            copyStudioTextSilent(document.getElementById('studioCaptionBox')?.value || buildStudioCaption());
+            showToast(`Đang tải ${count} ảnh .JPG và đã copy sẵn nội dung chữ!`);
         }
 
         function buildCompositePosterDataUrl() {
@@ -7686,30 +7772,219 @@
             document.body.removeChild(a);
         }
 
-        async function shareStudioBatchMobile() {
-            const caption = document.getElementById('studioCaptionBox')?.value || buildStudioCaption();
-            copyStudioCaption();
+        function studioDataUrlToFile(dataUrl, baseName) {
+            if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return null;
+            const parts = dataUrl.split(',');
+            if (parts.length < 2) return null;
+            const header = parts[0];
+            const mimeMatch = header.match(/data:(image\/[a-zA-Z0-9.+-]+);base64/);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+            const ext = mime === 'image/png' ? 'png' : 'jpg';
             try {
-                const files = await Promise.all(studioState.currentBatch.map(async (p, idx) => {
-                    const url = studioState.stampedUrls[p.id];
-                    const res = await fetch(url);
-                    const blob = await res.blob();
-                    return new File([blob], `SP_${String(idx + 1).padStart(2, '0')}_${getStudioProductTierInfo(p).sku}.png`, { type: 'image/png' });
-                }));
-                if (navigator.canShare && navigator.canShare({ files })) {
-                    await navigator.share({
-                        title: studioState.showLogo ? 'Bảng giá sỉ Tổng Kho Thỏ Hồng' : 'Bảng giá sỉ tổng hợp',
-                        text: caption,
-                        files
-                    });
-                    showToast('Đã chia sẻ bộ ảnh kèm nội dung!');
+                const binStr = atob(parts[1]);
+                const len = binStr.length;
+                if (len < 128) return null;
+                const u8 = new Uint8Array(len);
+                for (let i = 0; i < len; i++) u8[i] = binStr.charCodeAt(i);
+                return new File([u8], `${baseName}.${ext}`, { type: mime });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function getStudioPreparedFiles() {
+            const files = [];
+            studioState.currentBatch.forEach((p, idx) => {
+                const url = studioState.stampedUrls[p.id];
+                const skuSafe = String(getStudioProductTierInfo(p).sku || p.id).replace(/[^a-zA-Z0-9._-]/g, '_');
+                const file = studioDataUrlToFile(url, `SP_${String(idx + 1).padStart(2, '0')}_${skuSafe}`);
+                if (file) files.push(file);
+            });
+            return files;
+        }
+
+        function isInAppRestrictedBrowser() {
+            const ua = navigator.userAgent || '';
+            return /Zalo|FBAN|FBAV|FB_IAB|Messenger|Line\//i.test(ua);
+        }
+
+        let studioShareProgress = { part1Done: false, part2Done: false };
+
+        function renderStudioShareModalContent(errorHint = '') {
+            const body = document.getElementById('studioShareModalBody');
+            if (!body) return;
+            const files = getStudioPreparedFiles();
+            const total = files.length;
+            const inApp = isInAppRestrictedBrowser();
+            const isMobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+            const canNativeFiles = Boolean(isMobileUa && navigator.canShare && files.length > 0 && navigator.canShare({ files: [files[0]] }));
+            const splitNeeded = total > 5;
+            const p1End = Math.min(5, total);
+
+            let html = '';
+
+            if (inApp) {
+                html += `
+                    <div style="background:#FEF3C7; border:1px solid #F59E0B; color:#92400E; padding:10px 12px; border-radius:12px; font-size:0.78rem; line-height:1.45;">
+                        ⚠️ <strong>Bạn đang mở web bên trong app Zalo / Facebook:</strong> Trình duyệt trong app chặn gửi nhiều ảnh trực tiếp (hay báo <em>"Có lỗi xảy ra"</em>).<br>
+                        👉 Hãy bấm dấu <strong>⋮ / ⋯</strong> góc trên → chọn <strong>Mở bằng Chrome / Safari</strong>, hoặc dùng nút <strong>Tải ảnh về máy</strong> bên dưới để đăng từ Thư viện ảnh!
+                    </div>`;
+            }
+
+            if (errorHint) {
+                html += `
+                    <div style="background:#FEF2F2; border:1px solid #FCA5A5; color:#991B1B; padding:10px 12px; border-radius:12px; font-size:0.78rem; line-height:1.45;">
+                        ${errorHint}
+                    </div>`;
+            }
+
+            html += `
+                <div style="background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; padding:9px 12px; border-radius:12px; font-size:0.78rem; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span>✅ <strong>Đã copy sẵn nội dung chữ (${studioState.platform.toUpperCase()})</strong> — sang nhóm chỉ cần bấm Dán!</span>
+                    <button type="button" class="studio-sub-btn" style="padding:4px 8px; font-size:0.72rem; flex-shrink:0;" onclick="copyStudioCaption()">Copy lại</button>
+                </div>`;
+
+            if (canNativeFiles && !inApp) {
+                if (splitNeeded) {
+                    html += `
+                        <div style="font-size:0.74rem; font-weight:700; color:var(--warm-gray); text-transform:uppercase; letter-spacing:0.04em; margin-top:4px;">Khuyên dùng cho Zalo &amp; Messenger (tránh lỗi giới hạn 9 ảnh)</div>
+                        <button type="button" class="studio-share-choice ${studioShareProgress.part1Done ? 'done' : 'recommended'}" onclick="executeStudioFileShare(0, ${p1End}, false, 'part1Done')">
+                            <div>
+                                <div style="font-weight:800; font-size:0.9rem; color:var(--charcoal);">${studioShareProgress.part1Done ? '✅ Đã gửi Zalo Đợt 1' : `📱 Gửi Zalo — Đợt 1 (Ảnh 1 → ${p1End})`}</div>
+                                <div style="font-size:0.74rem; color:var(--warm-gray); margin-top:2px;">Gửi ${p1End} ảnh .JPG nhẹ chuẩn Zalo (tránh lỗi "Có lỗi xảy ra") · Dán chữ sau</div>
+                            </div>
+                            <span style="font-size:1.1rem; font-weight:800; color:var(--rose-brand);">→</span>
+                        </button>
+                        <button type="button" class="studio-share-choice ${studioShareProgress.part2Done ? 'done' : (studioShareProgress.part1Done ? 'recommended' : '')}" onclick="executeStudioFileShare(${p1End}, ${total}, false, 'part2Done')">
+                            <div>
+                                <div style="font-weight:800; font-size:0.9rem; color:var(--charcoal);">${studioShareProgress.part2Done ? '✅ Đã gửi Zalo Đợt 2' : `📱 Gửi Zalo — Đợt 2 (Ảnh ${p1End + 1} → ${total})`}</div>
+                                <div style="font-size:0.74rem; color:var(--warm-gray); margin-top:2px;">Gửi nốt ${total - p1End} ảnh còn lại vào cùng nhóm vừa chọn</div>
+                            </div>
+                            <span style="font-size:1.1rem; font-weight:800; color:var(--rose-brand);">→</span>
+                        </button>`;
+                } else {
+                    html += `
+                        <button type="button" class="studio-share-choice recommended" onclick="executeStudioFileShare(0, ${total}, false, 'part1Done')">
+                            <div>
+                                <div style="font-weight:800; font-size:0.9rem; color:var(--charcoal);">📱 Gửi ngay ${total} ảnh .JPG sang Zalo / Nhóm</div>
+                                <div style="font-size:0.74rem; color:var(--warm-gray); margin-top:2px;">Gửi ảnh sạch tối ưu không kèm chữ gây xung đột Zalo · Chữ đã copy sẵn</div>
+                            </div>
+                            <span style="font-size:1.1rem; font-weight:800; color:var(--rose-brand);">→</span>
+                        </button>`;
+                }
+
+                html += `
+                    <div style="font-size:0.74rem; font-weight:700; color:var(--warm-gray); text-transform:uppercase; letter-spacing:0.04em; margin-top:4px;">Tùy chọn gửi 1 lần (${total} ảnh / Poster)</div>
+                    <button type="button" class="studio-share-choice" onclick="executeStudioFileShare(0, ${total}, true, '')">
+                        <div>
+                            <div style="font-weight:700; font-size:0.86rem; color:var(--charcoal);">✈️ Gửi gộp 1 lần cả ${total} ảnh + Chữ (Telegram / Tele Group)</div>
+                            <div style="font-size:0.73rem; color:var(--warm-gray); margin-top:2px;">Phù hợp Telegram &amp; máy hỗ trợ gửi nhiều ảnh cùng lúc</div>
+                        </div>
+                        <span style="font-weight:700;">→</span>
+                    </button>
+                    <button type="button" class="studio-share-choice" onclick="shareCompositePoster()">
+                        <div>
+                            <div style="font-weight:700; font-size:0.86rem; color:var(--charcoal);">🖼 Gửi 1 ảnh Poster Ghép ${total} mã + Chữ</div>
+                            <div style="font-size:0.73rem; color:var(--warm-gray); margin-top:2px;">An toàn 100% với mọi bản Zalo / Facebook Group / Messenger</div>
+                        </div>
+                        <span style="font-weight:700;">→</span>
+                    </button>`;
+            } else {
+                html += `
+                    <button type="button" class="studio-share-choice recommended" onclick="closeModal('studioShareModal'); openCompositePosterModal();">
+                        <div>
+                            <div style="font-weight:800; font-size:0.9rem; color:var(--charcoal);">🖼 Tạo &amp; Copy Poster 1 ảnh (${total} mã) để dán Ctrl+V</div>
+                            <div style="font-size:0.74rem; color:var(--warm-gray); margin-top:2px;">Tối ưu nhất trên Zalo PC / Facebook máy tính hoặc trình duyệt trong app</div>
+                        </div>
+                        <span style="font-size:1.1rem; font-weight:800; color:var(--rose-brand);">→</span>
+                    </button>`;
+            }
+
+            html += `
+                <button type="button" class="studio-share-choice" onclick="downloadAllStudioImages()">
+                    <div>
+                        <div style="font-weight:700; font-size:0.86rem; color:var(--charcoal);">⬇ Tải ${total} ảnh .JPG về Thư viện máy</div>
+                        <div style="font-size:0.73rem; color:var(--warm-gray); margin-top:2px;">Tải về album rồi chọn trực tiếp trong Zalo (gửi được nhiều nhóm không bao giờ lỗi)</div>
+                    </div>
+                    <span style="font-weight:700;">⬇</span>
+                </button>`;
+
+            body.innerHTML = html;
+        }
+
+        async function executeStudioFileShare(startIdx, endIdx, includeText, progressKey) {
+            const caption = document.getElementById('studioCaptionBox')?.value || buildStudioCaption();
+            copyStudioTextSilent(caption);
+            const allFiles = getStudioPreparedFiles();
+            const slice = allFiles.slice(startIdx, endIdx);
+            if (slice.length === 0) {
+                renderStudioShareModalContent('❌ Chưa có ảnh hợp lệ để chia sẻ. Vui lòng bấm "Bốc SP mới" hoặc đợi ảnh tải xong.');
+                return;
+            }
+            const payload = includeText ? { files: slice, text: caption } : { files: slice };
+            try {
+                if (navigator.canShare && !navigator.canShare(payload)) {
+                    if (includeText && navigator.canShare({ files: slice })) {
+                        await navigator.share({ files: slice });
+                        showToast(`Đã gửi ${slice.length} ảnh (chữ đã copy sẵn, hãy bấm Dán)!`);
+                        return;
+                    }
+                    renderStudioShareModalContent(`⚠️ Trình duyệt/Zalo trên máy này không hỗ trợ chia sẻ trực tiếp ${slice.length} ảnh cùng lúc. Hãy chọn <strong>Gửi Zalo Đợt 1 (5 ảnh)</strong> hoặc <strong>Gửi 1 Poster Ghép</strong> hoặc <strong>Tải ảnh về máy</strong>.`);
+                    return;
+                }
+                await navigator.share(payload);
+                if (progressKey) studioShareProgress[progressKey] = true;
+                renderStudioShareModalContent('');
+                showToast(includeText
+                    ? `Đã chia sẻ ${slice.length} ảnh kèm nội dung!`
+                    : `Đã mở chia sẻ ${slice.length} ảnh (Nội dung chữ đã copy sẵn — bấm Dán trong Zalo)!`);
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;
+                const errMsg = String((e && e.message) || e || '');
+                renderStudioShareModalContent(`⚠️ App nhận trả lỗi khi chia sẻ nhóm này (${errMsg ? errMsg : 'giới hạn ảnh/bộ nhớ'}). Gợi ý: Hãy dùng nút <strong>Gửi Zalo Đợt 1 (Ảnh 1–5)</strong>, <strong>Gửi 1 Poster Ghép</strong>, hoặc <strong>Tải ${allFiles.length} ảnh về máy</strong>.`);
+            }
+        }
+
+        async function shareCompositePoster() {
+            const caption = document.getElementById('studioCaptionBox')?.value || buildStudioCaption();
+            copyStudioTextSilent(caption);
+            try {
+                const url = studioState.posterDataUrl || await buildCompositePosterDataUrl();
+                const file = studioDataUrlToFile(url, `Poster_Si_${studioState.currentBatch.length}SP`);
+                if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({ files: [file], text: caption });
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                        await navigator.share({ files: [file] });
+                    }
+                    showToast('Đã chia sẻ Poster 1 ảnh (nội dung chữ đã copy sẵn)!');
                     return;
                 }
             } catch (e) {
                 if (e && e.name === 'AbortError') return;
             }
             await openCompositePosterModal();
-            showToast('Trên PC đã ghép Poster 10 SP (bấm Copy) + copy sẵn nội dung!');
+            showToast('Đã tạo ảnh Poster 10 mã (bấm Copy ảnh hoặc Tải về) + copy sẵn chữ!');
+        }
+
+        async function shareStudioBatchMobile() {
+            const caption = document.getElementById('studioCaptionBox')?.value || buildStudioCaption();
+            copyStudioTextSilent(caption);
+            studioShareProgress = { part1Done: false, part2Done: false };
+
+            if (studioState.currentBatch.length > 0 && getStudioPreparedFiles().length === 0) {
+                showToast('⏳ Đang hoàn tất ảnh kính mờ, vui lòng đợi 1 giây...');
+                await regenerateStudioImages();
+            }
+
+            const modal = document.getElementById('studioShareModal');
+            if (modal) {
+                renderStudioShareModalContent('');
+                modal.classList.add('active');
+                return;
+            }
+            await openCompositePosterModal();
         }
 
         let currentBlogSort = 'newest';
