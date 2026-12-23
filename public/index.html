@@ -6807,9 +6807,9 @@
         const studioState = {
             tierIdx: 'lowest', // 'retail' | 's1' | 's2' | 'lowest'
             priceAdjustPct: 0, // Tăng/giảm % giá bán lại (VD: +10% cho CTV/đại lý)
-            showLogo: true,    // Đóng hoặc Ẩn logo THỎ HỒNG trên ảnh & caption
-            showStock: true,
-            template: 'glass_dark', // 'glass_dark' | 'glass_light' | 'glass_3tier'
+            showLogo: false,   // Mặc định ảnh sạch không logo (cho phép bật/tắt)
+            showStock: false,  // Mặc định không hiện tồn kho trên ảnh & nội dung
+            template: 'glass_3tier', // Mặc định Kính mờ Bảng Giá 3 Mốc
             platform: 'zalo',       // 'zalo' | 'telegram' | 'facebook'
             categoryFilter: 'all',
             batchSize: 10,
@@ -7238,7 +7238,8 @@
             const today = new Date().toLocaleDateString('vi-VN');
             const list = studioState.currentBatch.map((p, i) => {
                 const info = getStudioProductTierInfo(p);
-                return `${i + 1}. [${info.sku}] ${p.name} — ${fmtStudioVnd(info.chosenPrice)} (Tồn ${info.stock})`;
+                const stockPart = studioState.showStock ? ` (Tồn ${info.stock})` : '';
+                return `${i + 1}. [${info.sku}] ${p.name} — ${fmtStudioVnd(info.chosenPrice)}${stockPart}`;
             }).join('\n');
 
             if (!studioState.showLogo) {
