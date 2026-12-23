@@ -2,8 +2,13 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#B85D6E">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Thỏ Hồng">
+    <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="shortcut icon" href="/favicon.ico">
@@ -867,6 +872,165 @@
         .footer-link-list a, .footer-link-list button { color: var(--warm-gray); text-decoration: none; background: none; border: none; padding: 0; font: inherit; cursor: pointer; text-align: left; transition: color 0.15s; }
         .footer-link-list a:hover, .footer-link-list button:hover { color: var(--rose-brand); }
         .footer-bottom { padding: 1.25rem 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--warm-gray); }
+
+        /* PWA App Install UI (Desktop Pill, Mobile Floating Banner, OS Modal) */
+        .pwa-header-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(184, 93, 110, 0.28);
+            background: var(--rose-soft, #F6ECEE);
+            color: var(--rose-brand, #B85D6E);
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+        }
+        .pwa-header-btn:hover {
+            background: var(--rose-brand, #B85D6E);
+            color: #fff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(184, 93, 110, 0.22);
+        }
+        .pwa-bottom-banner {
+            display: none;
+            position: fixed;
+            left: 12px;
+            right: 12px;
+            bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+            z-index: 9990;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(184, 93, 110, 0.25);
+            border-radius: 16px;
+            padding: 10px 12px;
+            box-shadow: 0 12px 32px rgba(31, 29, 27, 0.16);
+            align-items: center;
+            gap: 10px;
+            transform: translateY(130%);
+            opacity: 0;
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+        }
+        .pwa-bottom-banner.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .pwa-banner-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            border: 1px solid rgba(184, 93, 110, 0.22);
+            flex-shrink: 0;
+            object-fit: cover;
+        }
+        .pwa-banner-info { flex: 1; min-width: 0; text-align: left; }
+        .pwa-banner-title { font-size: 0.84rem; font-weight: 800; color: var(--charcoal, #1F1D1B); line-height: 1.25; }
+        .pwa-banner-sub { font-size: 0.72rem; color: var(--warm-gray, #6E6762); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+        .pwa-banner-cta {
+            background: var(--rose-brand, #B85D6E);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(184, 93, 110, 0.28);
+        }
+        .pwa-banner-close {
+            background: transparent;
+            border: none;
+            color: var(--warm-gray, #6E6762);
+            font-size: 1.05rem;
+            line-height: 1;
+            padding: 4px 6px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        @media (max-width: 639px) {
+            #thohongHeaderInstallBtn { display: none !important; }
+        }
+        @media (max-width: 768px) {
+            .pwa-bottom-banner.mobile-active { display: flex; }
+            body.pwa-banner-visible #floatingContact { bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
+        }
+        @media all and (display-mode: standalone) {
+            #thohongHeaderInstallBtn,
+            #thohongPwaBottomBanner { display: none !important; }
+        }
+        .pwa-modal-card {
+            background: var(--ivory, #FAFAF8);
+            width: 92%;
+            max-width: 440px;
+            border-radius: 22px;
+            padding: 1.5rem;
+            position: relative;
+            border: 1px solid var(--border-warm, #EAE5E0);
+            box-shadow: 0 24px 64px rgba(31, 29, 27, 0.26);
+            color: var(--charcoal, #1F1D1B);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .pwa-os-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            background: #F1EDE9;
+            padding: 4px;
+            border-radius: 12px;
+            margin: 14px 0 12px;
+        }
+        .pwa-os-tab {
+            border: none;
+            background: transparent;
+            padding: 8px 6px;
+            border-radius: 9px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--warm-gray, #6E6762);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .pwa-os-tab.active {
+            background: #fff;
+            color: var(--rose-brand, #B85D6E);
+            box-shadow: 0 2px 8px rgba(31, 29, 27, 0.08);
+        }
+        .pwa-step-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 10px 0 14px;
+        }
+        .pwa-step-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: #fff;
+            border: 1px solid var(--border-warm, #EAE5E0);
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 0.83rem;
+            line-height: 1.45;
+        }
+        .pwa-step-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--rose-soft, #F6ECEE);
+            color: var(--rose-brand, #B85D6E);
+            font-weight: 800;
+            font-size: 0.76rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
     </style>
 </head>
 <body id="bodyWrap">
@@ -926,8 +1090,9 @@
                 <div id="headerSearchDropdown" class="search-dropdown"></div>
             </div>
 
-            <!-- Action Icons (Admin & Cart) -->
+            <!-- Action Icons (PWA Install, Admin & Cart) -->
             <div class="header-actions">
+                <button type="button" class="pwa-header-btn" id="thohongHeaderInstallBtn" onclick="openPwaInstallModal()" title="Cài đặt App Thỏ Hồng" aria-label="Cài đặt App Thỏ Hồng">📱<span>Cài App</span></button>
                 <button class="admin-toggle" onclick="promptAdmin()" id="adminLoginBtn" title="Quản trị" aria-label="Admin">🔐<span class="admin-text"> Admin</span></button>
                 <div class="cart-icon" onclick="toggleCart()" role="button" title="Giỏ hàng" tabindex="0" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); toggleCart(); }">
                     <span class="cart-badge-wrap">
@@ -1428,6 +1593,7 @@
                         <li><a href="/studio" onclick="navigateTo('studio'); return false;">Studio Đăng Bài Nhóm Sỉ (+% Giá)</a></li>
                         <li><button type="button" onclick="openSmartOrderModal('paste')">Dán danh sách SKU đặt nhanh</button></li>
                         <li><button type="button" onclick="openSmartOrderModal('budget')">AI Bốc hàng theo ngân sách</button></li>
+                        <li><button type="button" id="thohongFooterInstallBtn" onclick="openPwaInstallModal()" style="color:var(--rose-brand); font-weight:600;">📱 Cài App về điện thoại / PC</button></li>
                     </ul>
                 </div>
                 <div>
@@ -6427,7 +6593,7 @@
         ↑
     </button>
 
-    <div id="floatingContact" style="position:fixed !important; bottom:25px !important; right:20px !important; display:flex !important; flex-direction:column !important; gap:14px !important; z-index:90 !important; pointer-events:auto !important; opacity:1 !important; visibility:visible !important; align-items:flex-end !important;">
+    <div id="floatingContact" style="position:fixed !important; right:20px !important; display:flex !important; flex-direction:column !important; gap:14px !important; z-index:90 !important; pointer-events:auto !important; opacity:1 !important; visibility:visible !important; align-items:flex-end !important;">
         <a id="fcZalo" href="https://zalo.me/0382003755" target="_blank" aria-label="Liên hệ chat Zalo" style="display:flex !important; align-items:center !important; gap:10px !important; text-decoration:none !important; cursor:pointer !important;">
             <span class="fc-label" style="background:rgba(0,104,255,0.95); color:white; padding:7px 14px; border-radius:20px; font-size:0.85rem; font-weight:700; box-shadow:0 4px 14px rgba(0,104,255,0.35); backdrop-filter:blur(4px); white-space:nowrap; letter-spacing:0.3px;">Chat Zalo</span>
             <div style="width:54px; height:54px; background:#0068ff; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(0,104,255,0.45); color:white; transition:transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); animation: pulse-blue 2s infinite; flex-shrink:0;">
@@ -9301,9 +9467,11 @@ YÊU CẦU SEO CHI TIẾT:
         #scrollTopBtn:hover { transform: translateY(-3px) scale(1.1) !important; background: linear-gradient(135deg,#2563eb,#1d4ed8) !important; box-shadow:0 8px 20px rgba(37,99,235,0.5) !important; }
         
         /* RESPONSIVE MOBILE FIX: Ẩn nhãn chữ trên màn hình nhỏ để tránh che sản phẩm */
+        #floatingContact { bottom: 25px; transition: bottom 0.28s ease; }
         @media (max-width: 768px) {
             .fc-label { display: none !important; }
             #floatingContact { bottom: 15px !important; right: 15px !important; gap: 10px !important; }
+            body.pwa-banner-visible #floatingContact { bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
             #fcZalo div, #fcHotline div { width: 48px !important; height: 48px !important; }
             #fcZalo svg, #fcHotline svg { width: 24px !important; height: 24px !important; }
         }
@@ -9322,6 +9490,214 @@ YÊU CẦU SEO CHI TIẾT:
             var modal = document.getElementById('addressModal');
             if (modal) modal.style.display = 'none';
         }
+    </script>
+    <!-- PWA Mobile Floating Bottom Install Banner -->
+    <div id="thohongPwaBottomBanner" class="pwa-bottom-banner" role="region" aria-label="Cài đặt ứng dụng Thỏ Hồng">
+        <img src="/icons/pwa-thohong-192.png" alt="Thỏ Hồng App" class="pwa-banner-icon">
+        <div class="pwa-banner-info">
+            <div class="pwa-banner-title">App Tổng Kho Thỏ Hồng</div>
+            <div class="pwa-banner-sub">Mở 1 chạm · Tra sỉ &amp; Studio nhanh hơn</div>
+        </div>
+        <button type="button" class="pwa-banner-cta" id="thohongBannerInstallBtn" onclick="triggerPwaInstall()">Cài App</button>
+        <button type="button" class="pwa-banner-close" onclick="dismissPwaBanner()" aria-label="Đóng gợi ý cài app" title="Ẩn gợi ý 48 giờ">✕</button>
+    </div>
+
+    <!-- PWA Install Guide Modal (Desktop / Android / iOS Safari) -->
+    <div class="modal-overlay" id="thohongPwaModal" onclick="if(event.target===this) closePwaInstallModal()" style="z-index:10050;">
+        <div class="pwa-modal-card" role="dialog" aria-modal="true" aria-labelledby="pwaModalTitle">
+            <button type="button" onclick="closePwaInstallModal()" aria-label="Đóng" style="position:absolute; top:14px; right:14px; width:32px; height:32px; border-radius:50%; border:1px solid var(--border-warm, #EAE5E0); background:#fff; color:var(--charcoal, #1F1D1B); cursor:pointer; font-weight:700;">✕</button>
+            <div style="display:flex; align-items:center; gap:12px;">
+                <img src="/icons/pwa-thohong-192.png" alt="Icon Thỏ Hồng" style="width:52px; height:52px; border-radius:14px; border:1px solid rgba(184,93,110,0.25);">
+                <div>
+                    <h3 id="pwaModalTitle" style="font-family:'Playfair Display', serif; font-size:1.2rem; margin:0; color:var(--charcoal, #1F1D1B);">Cài App Tổng Kho Thỏ Hồng</h3>
+                    <div style="font-size:0.78rem; color:var(--warm-gray, #6E6762); margin-top:2px;">Chạy như app riêng, không tốn dung lượng</div>
+                </div>
+            </div>
+
+            <div class="pwa-os-tabs" role="tablist">
+                <button type="button" class="pwa-os-tab" data-os="desktop" onclick="switchPwaOsTab('desktop')">💻 Máy tính</button>
+                <button type="button" class="pwa-os-tab" data-os="android" onclick="switchPwaOsTab('android')">🤖 Android</button>
+                <button type="button" class="pwa-os-tab" data-os="ios" onclick="switchPwaOsTab('ios')">🍎 iPhone/iPad</button>
+            </div>
+
+            <div id="pwaOsStepsContainer" class="pwa-step-list"></div>
+
+            <button type="button" id="pwaDirectInstallBtn" onclick="triggerNativePwaPrompt()" style="display:none; width:100%; padding:12px 16px; border:none; border-radius:12px; background:var(--rose-brand, #B85D6E); color:#fff; font-weight:700; font-size:0.9rem; cursor:pointer; margin-bottom:8px; box-shadow:0 8px 20px rgba(184,93,110,0.28);">
+                ⚡ Cài Đặt Tự Động Ngay (1 Chạm)
+            </button>
+            <div id="pwaInstalledNotice" style="display:none; padding:10px 12px; border-radius:10px; background:#ECFDF5; color:#065F46; font-size:0.82rem; font-weight:600; text-align:center;">
+                ✅ Bạn đang mở Thỏ Hồng ở chế độ App hoặc đã cài đặt thành công!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var DISMISS_KEY = 'thohong_pwa_dismissed_v1';
+            var DISMISS_TTL_MS = 48 * 60 * 60 * 1000;
+            var deferredInstallPrompt = null;
+            var currentPwaOs = 'desktop';
+
+            var PWA_STEPS = {
+                desktop: [
+                    'Mở <strong>thohong.top</strong> bằng trình duyệt <strong>Google Chrome</strong> hoặc <strong>Microsoft Edge</strong>.',
+                    'Nhìn sang góc phải thanh địa chỉ URL, bấm biểu tượng <strong>Cài đặt (màn hình có mũi tên)</strong> hoặc menu <strong>⋮ → Lưu và chia sẻ → Cài đặt Thỏ Hồng</strong>.',
+                    'Bấm <strong>Cài đặt</strong> để ghim App Thỏ Hồng ra màn hình Desktop / Taskbar.'
+                ],
+                android: [
+                    'Mở <strong>thohong.top</strong> bằng trình duyệt <strong>Chrome</strong> trên điện thoại Android.',
+                    'Nhấn nút <strong>Cài đặt tự động bên dưới</strong> (hoặc bấm menu <strong>⋮</strong> góc trên phải).',
+                    'Chọn <strong>Cài đặt ứng dụng / Thêm vào màn hình chính</strong> để tạo icon Thỏ Hồng.'
+                ],
+                ios: [
+                    'Mở <strong>thohong.top</strong> bằng trình duyệt <strong>Safari</strong> trên iPhone / iPad.',
+                    'Chạm biểu tượng <strong>Chia sẻ (hình vuông có mũi tên hướng lên ↑)</strong> ở thanh công cụ dưới cùng.',
+                    'Cuộn xuống chọn <strong>Thêm vào MH chính (Add to Home Screen) → Thêm</strong>.'
+                ]
+            };
+
+            function isStandaloneMode() {
+                try {
+                    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            function detectDeviceOs() {
+                var ua = navigator.userAgent || '';
+                if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+                    return 'ios';
+                }
+                if (/Android/i.test(ua)) return 'android';
+                return 'desktop';
+            }
+
+            function shouldShowMobileBanner() {
+                if (isStandaloneMode()) return false;
+                if (window.innerWidth > 768) return false;
+                try {
+                    var raw = localStorage.getItem(DISMISS_KEY);
+                    if (raw) {
+                        var ts = parseInt(raw, 10);
+                        if (!isNaN(ts) && (Date.now() - ts) < DISMISS_TTL_MS) return false;
+                    }
+                } catch (e) {}
+                return true;
+            }
+
+            function showMobileBannerIfEligible() {
+                var banner = document.getElementById('thohongPwaBottomBanner');
+                if (!banner) return;
+                if (!shouldShowMobileBanner()) return;
+                banner.classList.add('mobile-active');
+                document.body.classList.add('pwa-banner-visible');
+                requestAnimationFrame(function () {
+                    banner.classList.add('show');
+                });
+            }
+
+            function updateDirectPromptButton() {
+                var directBtn = document.getElementById('pwaDirectInstallBtn');
+                var installedNotice = document.getElementById('pwaInstalledNotice');
+                if (installedNotice) {
+                    installedNotice.style.display = isStandaloneMode() ? 'block' : 'none';
+                }
+                if (directBtn) {
+                    directBtn.style.display = (deferredInstallPrompt && !isStandaloneMode()) ? 'block' : 'none';
+                }
+            }
+
+            window.switchPwaOsTab = function (os) {
+                currentPwaOs = PWA_STEPS[os] ? os : 'desktop';
+                var tabs = document.querySelectorAll('.pwa-os-tab');
+                tabs.forEach(function (btn) {
+                    btn.classList.toggle('active', btn.getAttribute('data-os') === currentPwaOs);
+                });
+                var container = document.getElementById('pwaOsStepsContainer');
+                if (container) {
+                    var steps = PWA_STEPS[currentPwaOs];
+                    container.innerHTML = steps.map(function (html, idx) {
+                        return '<div class="pwa-step-item"><div class="pwa-step-num">' + (idx + 1) + '</div><div>' + html + '</div></div>';
+                    }).join('');
+                }
+                updateDirectPromptButton();
+            };
+
+            window.openPwaInstallModal = function () {
+                var modal = document.getElementById('thohongPwaModal');
+                if (!modal) return;
+                window.switchPwaOsTab(detectDeviceOs());
+                modal.classList.add('active');
+                modal.style.display = 'flex';
+            };
+
+            window.closePwaInstallModal = function () {
+                var modal = document.getElementById('thohongPwaModal');
+                if (!modal) return;
+                modal.classList.remove('active');
+                modal.style.display = 'none';
+            };
+
+            window.dismissPwaBanner = function () {
+                try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+                var banner = document.getElementById('thohongPwaBottomBanner');
+                document.body.classList.remove('pwa-banner-visible');
+                if (banner) {
+                    banner.classList.remove('show');
+                    setTimeout(function () { banner.classList.remove('mobile-active'); }, 350);
+                }
+            };
+
+            window.triggerNativePwaPrompt = function () {
+                if (!deferredInstallPrompt) return false;
+                var promptEvent = deferredInstallPrompt;
+                deferredInstallPrompt = null;
+                promptEvent.prompt();
+                if (promptEvent.userChoice && typeof promptEvent.userChoice.then === 'function') {
+                    promptEvent.userChoice.then(function (choice) {
+                        if (choice && choice.outcome === 'accepted') {
+                            window.dismissPwaBanner();
+                            window.closePwaInstallModal();
+                        }
+                        updateDirectPromptButton();
+                    }).catch(function () {});
+                }
+                return true;
+            };
+
+            window.triggerPwaInstall = function () {
+                if (window.triggerNativePwaPrompt()) return;
+                window.openPwaInstallModal();
+            };
+
+            window.addEventListener('beforeinstallprompt', function (e) {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                updateDirectPromptButton();
+            });
+
+            window.addEventListener('appinstalled', function () {
+                deferredInstallPrompt = null;
+                var headerBtn = document.getElementById('thohongHeaderInstallBtn');
+                if (headerBtn) headerBtn.style.display = 'none';
+                window.dismissPwaBanner();
+                window.closePwaInstallModal();
+            });
+
+            if (isStandaloneMode()) {
+                var headerBtn = document.getElementById('thohongHeaderInstallBtn');
+                if (headerBtn) headerBtn.style.display = 'none';
+            }
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function () {
+                    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+                });
+            }
+
+            setTimeout(showMobileBannerIfEligible, 2500);
+        })();
     </script>
 </body>
 </html>

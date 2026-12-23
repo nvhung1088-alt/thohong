@@ -1,0 +1,56 @@
+{
+  "name": "Tổng Kho Sỉ Lẻ Thỏ Hồng",
+  "short_name": "Thỏ Hồng",
+  "description": "Tổng kho sỉ lẻ văn phòng phẩm, quà tặng & phụ kiện học sinh Thỏ Hồng — Lên đơn nhanh, tra tồn kho & Studio đăng bài sỉ tự động.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAFAF8",
+  "theme_color": "#B85D6E",
+  "lang": "vi",
+  "categories": ["shopping", "business"],
+  "icons": [
+    {
+      "src": "/icons/pwa-thohong-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-thohong-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-thohong-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Kho Hàng Sỉ Lẻ",
+      "short_name": "Kho Hàng",
+      "description": "Xem danh mục & đặt hàng sỉ lẻ Thỏ Hồng",
+      "url": "/",
+      "icons": [{ "src": "/icons/pwa-thohong-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Studio Đăng Bài Sỉ",
+      "short_name": "Studio Sỉ",
+      "description": "Tạo ảnh bảng giá & bài đăng sỉ tự động",
+      "url": "/studio",
+      "icons": [{ "src": "/icons/pwa-thohong-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Địa Chỉ Tổng Kho",
+      "short_name": "Địa Chỉ",
+      "description": "Xem địa chỉ & chỉ đường đến Tổng Kho Thỏ Hồng",
+      "url": "/dia-chi",
+      "icons": [{ "src": "/icons/pwa-thohong-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

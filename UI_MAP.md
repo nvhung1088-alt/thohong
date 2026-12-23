@@ -39,6 +39,14 @@ graph TD
   - Ghi: `POST /api/login`, `POST /api/products`, `DELETE /api/products/:id`, `GET /api/pos/sync`, `POST /api/admin/blog/generate`
 - **Liên kết**: Đăng nhập JWT -> Mở bảng điều khiển Admin -> Logout.
 
+### 📱 PWA Cài Đặt App Web & Mobile (`/manifest.json`, `/sw.js`)
+- **Chức năng**: Cung cấp khả năng cài đặt Thỏ Hồng thành ứng dụng độc lập trên Desktop (Chrome/Edge), Android (Chrome `beforeinstallprompt`), và iOS (Safari Thêm vào MH chính) thông qua nút `#thohongHeaderInstallBtn`, link Footer `#thohongFooterInstallBtn`, Mobile bottom banner `#thohongPwaBottomBanner` (tự động nâng `#floatingContact` tránh đè nút Hotline), và `#thohongPwaModal` hướng dẫn 3 bước theo HĐH.
+- **Vai trò**: App Shell, Offline Fallback & Install Conversion Layer.
+- **Đọc/Ghi data**:
+  - Đọc: `GET /manifest.json`, `GET /sw.js`, `GET /icons/pwa-thohong-192.png`, `GET /icons/pwa-thohong-512.png`
+  - Ghi: `localStorage` (`thohong_pwa_dismissed_v1`), Cache Storage (`thohong-static-thohong-pwa-v1`, `thohong-html-thohong-pwa-v1`)
+- **Liên kết**: Gắn trên Header Desktop, Footer, và trượt lên sau 2.5s trên Mobile; gọi `window.openPwaInstallModal()` / `window.triggerPwaInstall()`.
+
 ---
 
 ## 🎨 3. Quy Chuẩn Thiết Kế Giao Diện Menu Admin CP & Collapsible Sections
