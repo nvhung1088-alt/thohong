@@ -16,12 +16,20 @@ graph TD
 ## 📄 2. Danh Sách Trang & Component Frontend (`public/index.html`)
 
 ### 🛒 Trang Khách Hàng (Customer View)
-- **Chức năng**: Hiển thị danh mục sản phẩm, tìm kiếm, giỏ hàng, form nhập địa chỉ và xác nhận đơn hàng.
-- **Vai trò**: UI thuần + Client State Management (LocalStorage giỏ hàng).
+- **Chức năng**: Hiển thị danh mục sản phẩm, tìm kiếm, lọc `<5`, thẻ sản phẩm lưới/danh sách 3 mốc giá, Quick View nhiều ảnh, Lightbox Zoom, Chi tiết SP (Live Calculator, Media Kit CTV, 3 Tab), Trợ lý lên đơn (Dán SKU + Bốc ngân sách), Giỏ hàng (Trọng lượng, Tiết kiệm, In/Copy báo giá, VietQR động), form nhập địa chỉ và xác nhận đơn hàng.
+- **Vai trò**: UI thuần + Client State Management (LocalStorage giỏ hàng & thông tin khách).
 - **Đọc/Ghi data**:
   - Đọc: `GET /api/products`, `GET /api/categories`, `GET /api/settings`
   - Ghi: `POST /api/orders`
-- **Liên kết**: Mở modal Giỏ hàng, Modal Chi tiết Sản phẩm, Modal Đặt hàng.
+- **Liên kết**: Mở Quick View (`#quickViewModal`), Lightbox (`#lightboxModal`), Smart Order (`#smartOrderModal`), Modal Chi tiết Sản phẩm (`#detailModalOverlay`), Modal Giỏ hàng (`#cartModal`), chuyển sang `/studio`, `/blog`, `/dia-chi`.
+
+### 📸 Studio Đăng Bài Nhóm Sỉ Công Khai (`/studio`)
+- **Chức năng**: Bốc 10 SP chống trùng lặp (`localStorage`), tăng/giảm % giá bán lại cho CTV/khách sỉ, bật/tắt đóng logo Thỏ Hồng, tạo ảnh kính mờ HD 1000×1000px, Poster 2×5 1-click copy và caption Zalo/Telegram/Facebook.
+- **Vai trò**: Reseller & Admin Content Studio (Client Canvas + CORS Image Proxy).
+- **Đọc/Ghi data**:
+  - Đọc: `GET /api/products`, `GET /api/proxy-image?url=...`
+  - Ghi: `localStorage` (`thohong_studio_posted_v1`)
+- **Liên kết**: Điều hướng từ Header (`/studio`) hoặc Hero CTA; mở modal Poster Preview (`#studioPosterModal`).
 
 ### 🔐 Modal Quản Trị (Admin Panel)
 - **Chức năng**: Đăng nhập Admin, quản lý kho hàng, đổi giá, import Excel, đồng bộ POS thủ công, viết bài Blog AI.

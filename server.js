@@ -29,6 +29,9 @@ app.use(cors({
     origin: (origin, callback) => {
         // Cho phep request khong co origin (Postman, curl, mobile app)
         if (!origin || ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
+        // Cho phep preview Vercel cua thohong va localhost khi chay dev
+        if (/^https:\/\/thohong[a-z0-9-]*\.vercel\.app$/i.test(origin)) return callback(null, true);
+        if (!process.env.VERCEL && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return callback(null, true);
         callback(new Error('CORS: Domain not allowed'));
     },
     methods: ['GET', 'POST', 'DELETE', 'OPTIONS']
@@ -1150,11 +1153,17 @@ app.post('/api/change-password', authenticateToken, async (req, res) => {
 
 // 3. GET SETTINGS (PUBLIC ONLY - NO SENSITIVE DATA)
 app.get('/api/settings', async (req, res) => {
+    if (!process.env.VERCEL && !process.env.TURSO_DATABASE_URL) {
+        try {
+            const upstream = await fetch('https://www.thohong.top/api/settings', { signal: AbortSignal.timeout(8000) });
+            if (upstream.ok) return res.json(await upstream.json());
+        } catch (e) {}
+    }
     try {
         const result = await db.execute('SELECT * FROM settings');
         const rows = result.rows;
         const settings = {};
-        const publicKeys = ['bannerTitle', 'bannerSubtitle', 'logoText', 'metaTitle', 'metaDescription', 'storeName', 'contact_hotline', 'contact_zalo', 'hideOutOfStock', 'customHeaderCode', 'ogImage', 'seoCatTitleTpl', 'seoCatDescTpl', 'seoProdTitleTpl', 'seoProdDescTpl'];
+        const publicKeys = ['bannerTitle', 'bannerSubtitle', 'logoText', 'metaTitle', 'metaDescription', 'storeName', 'contact_hotline', 'contact_zalo', 'store_address', 'store_hours', 'bank_id', 'bank_account', 'bank_account_name', 'hideOutOfStock', 'customHeaderCode', 'ogImage', 'seoCatTitleTpl', 'seoCatDescTpl', 'seoProdTitleTpl', 'seoProdDescTpl'];
         rows.forEach(r => {
             if (publicKeys.includes(r.key)) {
                 // Parse boolean string 'true'/'false' back to boolean type if it's hideOutOfStock
@@ -1265,6 +1274,12 @@ app.delete('/api/categories/:id', authenticateToken, async (req, res) => {
 
 // 5. GET PRODUCTS (NO BACKGROUND AUTO-SYNC CHECK ON SERVERLESS TO PREVENT TIMEOUT)
 app.get('/api/products', async (req, res) => {
+    if (!process.env.VERCEL && !process.env.TURSO_DATABASE_URL) {
+        try {
+            const upstream = await fetch('https://www.thohong.top/api/products', { signal: AbortSignal.timeout(12000) });
+            if (upstream.ok) return res.json(await upstream.json());
+        } catch (e) {}
+    }
     try {
         let isAdminReq = false;
         const authHeader = req.headers['authorization'];
@@ -1467,6 +1482,9 @@ app.post('/api/products/import', authenticateToken, async (req, res) => {
 
 // 9. ANALYTICS (TRACKING)
 app.post('/api/track', async (req, res) => {
+    if (!process.env.VERCEL && !process.env.TURSO_DATABASE_URL) {
+        return res.json({ success: true, localPreview: true });
+    }
     try {
         let { url, referrer, product_id } = req.body || {};
         url = (url || '').substring(0, 500);
@@ -2400,6 +2418,13 @@ function generateSlug(title) {
 
 // 1. PUBLIC: GET BLOG POSTS (PAGINATED)
 app.get('/api/blog', async (req, res) => {
+    if (!process.env.VERCEL && !process.env.TURSO_DATABASE_URL) {
+        try {
+            const qs = new URLSearchParams(req.query).toString();
+            const upstream = await fetch(`https://www.thohong.top/api/blog${qs ? '?' + qs : ''}`, { signal: AbortSignal.timeout(8000) });
+            if (upstream.ok) return res.json(await upstream.json());
+        } catch (e) {}
+    }
     try {
         const page = Math.max(1, parseInt(req.query.page) || 1);
         const limit = Math.min(50, Math.max(1, parseInt(req.query.limit) || 10));
@@ -2428,6 +2453,12 @@ app.get('/api/blog', async (req, res) => {
 
 // 2. PUBLIC: GET SINGLE BLOG POST BY SLUG (SUPPORTS DRAFT PREVIEW FOR ADMIN & DECODED SLUGS)
 app.get('/api/blog/:slug', async (req, res) => {
+    if (!process.env.VERCEL && !process.env.TURSO_DATABASE_URL) {
+        try {
+            const upstream = await fetch(`https://www.thohong.top/api/blog/${encodeURIComponent(req.params.slug)}`, { signal: AbortSignal.timeout(8000) });
+            if (upstream.ok) return res.json(await upstream.json());
+        } catch (e) {}
+    }
     try {
         const rawSlug = req.params.slug;
         const decodedSlug = decodeURIComponent(rawSlug);
@@ -4213,6 +4244,32 @@ app.get('/sitemap.xml', async (req, res) => {
     }
 });
 
+// CORS-safe Image Proxy for Studio Canvas rendering (strict domain allowlist)
+app.get('/api/proxy-image', async (req, res) => {
+    try {
+        const rawUrl = String(req.query.url || '').trim();
+        if (!rawUrl) return res.status(400).send('Missing url');
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== 'https:') return res.status(400).send('Invalid protocol');
+        const allowedHosts = ['content.pancake.vn', 'cdn.pancake.vn', 'statics.pancake.vn', 'images.unsplash.com', 'i.imgur.com'];
+        const isAllowed = allowedHosts.some(h => parsed.hostname === h || parsed.hostname.endsWith('.' + h));
+        if (!isAllowed) return res.status(403).send('Host not allowed');
+
+        const upstream = await fetch(parsed.toString(), { signal: AbortSignal.timeout(8000) });
+        if (!upstream.ok) return res.status(upstream.status).send('Upstream error');
+        const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+        if (!contentType.startsWith('image/')) return res.status(415).send('Not an image');
+
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+        return res.send(buf);
+    } catch (e) {
+        return res.status(502).send('Proxy error');
+    }
+});
+
 // Dynamic robots.txt
 app.get('/robots.txt', (req, res) => {
     const host = req.headers['x-forwarded-host'] || req.headers.host || 'thohong.top';
@@ -4229,7 +4286,7 @@ app.get('/', async (req, res, next) => {
     if (!html) return next();
 
     try {
-        const publicKeys = ['bannerTitle', 'bannerSubtitle', 'logoText', 'metaTitle', 'metaDescription', 'storeName', 'contact_hotline', 'contact_zalo', 'hideOutOfStock', 'customHeaderCode', 'ogImage', 'seoCatTitleTpl', 'seoCatDescTpl', 'seoProdTitleTpl', 'seoProdDescTpl'];
+        const publicKeys = ['bannerTitle', 'bannerSubtitle', 'logoText', 'metaTitle', 'metaDescription', 'storeName', 'contact_hotline', 'contact_zalo', 'store_address', 'store_hours', 'bank_id', 'bank_account', 'bank_account_name', 'hideOutOfStock', 'customHeaderCode', 'ogImage', 'seoCatTitleTpl', 'seoCatDescTpl', 'seoProdTitleTpl', 'seoProdDescTpl'];
         const fetchBoot = Promise.all([
             db.execute('SELECT key, value FROM settings'),
             db.execute('SELECT id, name, sku, price, imageUrl, category, quantity, status, discountGroup, details FROM products WHERE CAST(quantity AS INTEGER) > 0 LIMIT 24')
@@ -4293,6 +4350,7 @@ app.get('/', async (req, res, next) => {
         const bootScript = `${preloadTag}<script>window.__BOOT_DATA__=${safeBootJson};</script>\n</head>`;
         let out = html.replace('</head>', bootScript);
         if (bootSettings.bannerTitle) {
+            out = out.replace(/<h1 id="heroBannerTitle"[^>]*>[\s\S]*?<\/h1>/, `<h1 id="heroBannerTitle" class="hero-title">${escapeHtmlServer(bootSettings.bannerTitle)}</h1>`);
             out = out.replace('<h1 style="font-size:2.5rem; margin-bottom:1rem;">Tổng Kho Sỉ Lẻ Thỏ Hồng</h1>', `<h1 style="font-size:2.5rem; margin-bottom:1rem;">${escapeHtmlServer(bootSettings.bannerTitle)}</h1>`);
         }
 

@@ -65,6 +65,10 @@
       "dest": "/public/index.html"
     },
     {
+      "src": "/studio",
+      "dest": "/public/index.html"
+    },
+    {
       "src": "/product-category/(.*)",
       "dest": "/public/index.html"
     },
